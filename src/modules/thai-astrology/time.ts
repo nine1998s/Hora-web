@@ -32,9 +32,10 @@ export function normalizeAngleDiff(deg: number): number {
   return r;
 }
 
-export function toDms(degInSign: number): DmsValue {
+export function toDms(degInSign: number, maxDeg = 30): DmsValue {
   const norm = Math.max(0, degInSign);
-  const totalSec = Math.round(norm * 3600);
+  const maxSec = maxDeg * 3600 - 1; // e.g. 29° 59' 59" so sign degree never rounds to 30° 00' 00"
+  const totalSec = Math.min(maxSec, Math.round(norm * 3600));
   const degrees = Math.floor(totalSec / 3600);
   const rem = totalSec % 3600;
   const minutes = Math.floor(rem / 60);
@@ -127,18 +128,47 @@ export function dateToJulianDay(utcDate: Date): number {
   return utcDate.getTime() / 86400000 + 2440587.5;
 }
 
-/** Approximate ΔT (TT - UT) in seconds using Meeus/Espenak polynomial for 1900–2100 */
+/**
+ * Historical & near-future ΔT (TT - UT) in seconds using NASA/Espenak & Meeus
+ * piecewise polynomials (1900–2050). Accuracy ~±1s across 1900–2020.
+ */
 export function approxDeltaTSeconds(year: number): number {
-  const t = year - 2000;
   if (year >= 2005 && year <= 2050) {
+    const t = year - 2000;
     return 62.92 + 0.32217 * t + 0.005589 * t * t;
   }
   if (year >= 1986 && year < 2005) {
-    return 63.86 + 0.3345 * t - 0.060374 * t * t + 0.0017275 * t ** 3;
+    const t = year - 2000;
+    return (
+      63.86 +
+      0.3345 * t -
+      0.060374 * t * t +
+      0.0017275 * t ** 3 +
+      0.000651814 * t ** 4 +
+      0.00002373599 * t ** 5
+    );
   }
-  if (year >= 1900 && year < 1986) {
-    const u = (year - 1900) / 100;
-    return -2.79 + 1.494119 * u * 100; // smooth linear fallback
+  if (year >= 1961 && year < 1986) {
+    const t = year - 1975;
+    return 45.45 + 1.067 * t - (t * t) / 260 - t ** 3 / 718;
+  }
+  if (year >= 1941 && year < 1961) {
+    const t = year - 1950;
+    return 29.07 + 0.407 * t - (t * t) / 233 + t ** 3 / 2547;
+  }
+  if (year >= 1920 && year < 1941) {
+    const t = year - 1920;
+    return 21.2 + 0.84493 * t - 0.0761 * t * t + 0.0020936 * t ** 3;
+  }
+  if (year >= 1900 && year < 1920) {
+    const t = year - 1900;
+    return (
+      -2.79 +
+      1.494119 * t -
+      0.0598939 * t * t +
+      0.0061966 * t ** 3 -
+      0.000197 * t ** 4
+    );
   }
   return 69.0;
 }

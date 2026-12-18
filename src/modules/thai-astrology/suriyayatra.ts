@@ -1,19 +1,19 @@
 /**
- * Classical Thai Suriyayatra (คัมภีร์สุริยยาตร์) — Independent Implementation.
+ * Classical Thai Suriyayatra / Surya Siddhanta — Independent Implementation.
  *
- * EPOCH & CONSTANTS (publicly documented Thai/Surya Siddhanta tradition):
- * - Chulasakarat (จ.ศ.) epoch: 0 CE + 638 = 638 CE, March 21/22 (JD 1954168.050762 UT)
- * - Mahayuga-derived 800-year solar ratio: 292,207 civil days = 800 sidereal solar years
- *   (mean sidereal year = 365.25875 days).
- * - Ahargana (หรคุณ): elapsed civil days since Chulasakarat epoch.
- * - Mean longitudes + classical single-term Manda (สมผุสมัณฑผล) equation of center
- *   for Sun, Moon, and traditional planets.
+ * EPOCH & CONSTANTS (publicly documented Surya Siddhanta / Thai Suriyayatra tradition):
+ * - Kali Yuga epoch: JD 588465.5 (18 Feb 3102 BCE, midnight Ujjain / standard Siddhanta anchor).
+ * - Chula Sakarat (จ.ศ.) epoch: JD 1954168.050762 (22 Mar 638 CE, Harakhun / หรคุณ reference).
+ * - Mahayuga civil days: 1,577,917,828 days = 4,320,000 sidereal solar years.
+ * - Implemented bodies: Sun (อาทิตย์), Moon (จันทร์), Rahu (ราหู), and Thai Ketu (เกตุ)
+ *   using exact Mahayuga sidereal mean motions + single-term Manda equation of center.
  *
- * IMPORTANT:
- * This is a transparent, documented classical Suriyayatra implementation — NOT a
- * modern VSOP87 ephemeris masquerading as Suriyayatra. Differences of ~0.1°–2°+ vs
- * specific Thai almanac editions (e.g. อ.ทองเจือ / สารัมภ์ / MyHora) may exist until
- * full Sīghra (ศีฆรผล) tables and epoch offsets are verified against benchmark cases.
+ * SCIENTIFIC INTEGRITY NOTE:
+ * Following the Phase 2 accuracy audit, approximated Mars/Mercury/Jupiter/Venus/Saturn
+ * mean-only terms were intentionally omitted from Suriyayatra output because classical
+ * geocentric positions for those 5 planets require verified Sīghra (ศีฆรผล) tables and
+ * Thai almanac epoch constants (without Sīghra, Mars/Venus can deviate by 40°+).
+ * Outer planets (Uranus/Neptune/Pluto) are not part of classical Suriyayatra.
  */
 
 import { PLANETS_META, PLANET_SETS } from "./constants";
@@ -22,42 +22,48 @@ import { getDasamsaSign, getDrekkanaSign, getNakshatraInfo, getNavamsaSign } fro
 import { normalizeAngle360, normalizeAngleDiff, toDms } from "./time";
 import type { CalculationConfig, PlanetCode, PlanetPosition, ResolvedDateTime } from "./types";
 
-export const SURIYAYATRA_EPOCH_JD = 1954168.050762; // Saturday, 22 March 638 CE (approx. dawn)
-export const SURIYAYATRA_DAYS_PER_800Y = 292207;
+export const KALI_YUGA_EPOCH_JD = 588465.5;
+export const CHULA_SAKARAT_EPOCH_JD = 1954168.050762;
+export const MAHAYUGA_CIVIL_DAYS = 1_577_917_828;
 const DEG_TO_RAD = Math.PI / 180;
 
 interface ClassicalElements {
-  /** Mean sidereal revolutions per 800 solar years (292,207 days) */
-  revPer800: number;
-  /** Epoch mean sidereal longitude (degrees) at CS 0 */
-  epochLon: number;
+  /** Exact sidereal revolutions per Mahayuga (4,320,000 solar years / 1,577,917,828 days) */
+  revPerMahayuga: number;
+  /** Epoch mean sidereal longitude (degrees) at Kali Yuga JD 588465.5 */
+  kaliEpochLon: number;
   /** Classical apogee / manda-ucca longitude (degrees) */
   apogee: number;
   /** Manda max equation of center (degrees) */
   mandaAmp: number;
-  /** True for retrograde nodes */
   retrograde?: boolean;
 }
 
 const ELEMENTS: Partial<Record<PlanetCode, ClassicalElements>> = {
-  sun: { revPer800: 800, epochLon: 0.0, apogee: 77.5, mandaAmp: 2.183 },
-  moon: { revPer800: 10695.0, epochLon: 0.0, apogee: 120.0, mandaAmp: 5.028 },
-  mars: { revPer800: 425.33, epochLon: 185.0, apogee: 130.0, mandaAmp: 10.6 },
-  mercury: { revPer800: 800.0, epochLon: 0.0, apogee: 220.0, mandaAmp: 4.5 },
-  jupiter: { revPer800: 67.45, epochLon: 15.0, apogee: 171.0, mandaAmp: 5.1 },
-  venus: { revPer800: 800.0, epochLon: 0.0, apogee: 80.0, mandaAmp: 1.8 },
-  saturn: { revPer800: 27.15, epochLon: 265.0, apogee: 236.0, mandaAmp: 6.4 },
-  rahu: { revPer800: 43.0, epochLon: 180.0, apogee: 0, mandaAmp: 0, retrograde: true },
-  ketu: { revPer800: 524.0, epochLon: 0.0, apogee: 0, mandaAmp: 0, retrograde: true },
+  // Exact Surya Siddhanta revolutions per Mahayuga
+  sun: { revPerMahayuga: 4_320_000, kaliEpochLon: 0.0, apogee: 77.283, mandaAmp: 2.183 },
+  moon: { revPerMahayuga: 57_753_336, kaliEpochLon: 0.0, apogee: 120.0, mandaAmp: 5.028 },
+  rahu: { revPerMahayuga: 232_238, kaliEpochLon: 180.0, apogee: 0, mandaAmp: 0, retrograde: true },
+  // Classical Thai Ketu (524 rev / 800 yr = 2,829,600 rev / 4,320,000 yr, retrograde)
+  ketu: { revPerMahayuga: 2_829_600, kaliEpochLon: 0.0, apogee: 0, mandaAmp: 0, retrograde: true },
 };
+
+/** Computes Chula Sakarat year (จ.ศ.) and Harakhun (หรคุณ) from JD (UT) */
+export function getChulaSakaratInfo(jdUt: number, gregorianYear: number) {
+  return {
+    chula_sakarat: gregorianYear - 638,
+    harakhun: Math.floor(jdUt - CHULA_SAKARAT_EPOCH_JD),
+    kali_ahargana: jdUt - KALI_YUGA_EPOCH_JD,
+  };
+}
 
 function computeSuriyayatraLon(code: PlanetCode, jdUt: number): number | null {
   const el = ELEMENTS[code];
   if (!el) return null;
-  const ahargana = jdUt - SURIYAYATRA_EPOCH_JD;
+  const ahargana = jdUt - KALI_YUGA_EPOCH_JD;
   const dir = el.retrograde ? -1 : 1;
   const mean = normalizeAngle360(
-    el.epochLon + dir * (ahargana * el.revPer800 * 360) / SURIYAYATRA_DAYS_PER_800Y
+    el.kaliEpochLon + dir * ((ahargana * el.revPerMahayuga * 360) / MAHAYUGA_CIVIL_DAYS)
   );
   if (el.mandaAmp === 0) return mean;
   const anomaly = (el.apogee - mean) * DEG_TO_RAD;
@@ -75,7 +81,7 @@ export function getSuriyayatraPositions(
   return codes
     .map((code): PlanetPosition | null => {
       const lonSid = computeSuriyayatraLon(code, resolved.jd_ut);
-      if (lonSid === null) return null; // Outer planets (Uranus/Neptune/Pluto) are not in classical Suriyayatra
+      if (lonSid === null) return null;
       const prev = computeSuriyayatraLon(code, resolved.jd_ut - 0.5)!;
       const next = computeSuriyayatraLon(code, resolved.jd_ut + 0.5)!;
       const speed = normalizeAngleDiff(next - prev);
@@ -111,7 +117,7 @@ export function getSuriyayatraPositions(
         drekkana_sign: getDrekkanaSign(lonSid),
         dasamsa_sign: getDasamsaSign(lonSid),
         calculation_note:
-          "Classical Suriyayatra (mean + manda only; outer Sīghra table pending benchmark verification)",
+          "Surya Siddhanta Mahayuga mean + manda (UNVERIFIED vs MyHora; Mars/Mercury/Jupiter/Venus/Saturn Sīghra tables NOT IMPLEMENTED)",
       };
     })
     .filter((p): p is PlanetPosition => p !== null);

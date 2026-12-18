@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  approxDeltaTSeconds,
   calculateThaiAstrology,
   computeAstronomicalAscendantTropical,
   computeAyanamsaDeg,
+  computeHouses,
   computeTaksa,
   computeVimshottariDasha,
   daysInMonth,
+  getChulaSakaratInfo,
   getDasamsaSign,
   getDrekkanaSign,
   getNavamsaSign,
@@ -14,6 +17,7 @@ import {
   normalizeAngleDiff,
   resolveDateTime,
   toBuddhistYear,
+  toDms,
   toGregorianYear,
 } from "@/modules/thai-astrology";
 
@@ -149,6 +153,80 @@ describe("ARMKANGHORA Thai Astrology Engine", () => {
     const r2 = calculateThaiAstrology(req);
     expect(r1.input_hash).toBe(r2.input_hash);
     expect(r1.transit).not.toBeNull();
-    expect(r1.natal.planets.length).toBeGreaterThanOrEqual(7);
+    // Phase 2 audit: Suriyayatra omits unverified Sīghra planets (mars..saturn)
+    expect(r1.natal.planets.map((p) => p.code)).toEqual(["sun", "moon", "rahu", "ketu"]);
+  });
+
+  it("regression: matches NASA/Espenak Delta-T (1900–2020) within ±3s and clamps toDms below 30°", () => {
+    expect(Math.abs(approxDeltaTSeconds(1900) - -2.7)).toBeLessThan(1.5);
+    expect(Math.abs(approxDeltaTSeconds(1950) - 29.1)).toBeLessThan(1.5);
+    expect(Math.abs(approxDeltaTSeconds(1970) - 40.2)).toBeLessThan(2.0);
+    expect(Math.abs(approxDeltaTSeconds(1986) - 54.9)).toBeLessThan(2.0);
+    expect(Math.abs(approxDeltaTSeconds(2000) - 63.8)).toBeLessThan(1.0);
+    expect(Math.abs(approxDeltaTSeconds(2020) - 69.4)).toBeLessThan(3.0);
+
+    const edge = toDms(29.99999);
+    expect(edge.degrees).toBe(29);
+    expect(edge.minutes).toBe(59);
+    expect(edge.seconds).toBe(59);
+    expect(toDms(0).formatted).toBe(`00° 00' 00"`);
+  });
+
+  it("regression: matches independent USNO/almanac events (solstice, Great Conjunction, New Moon, retrograde)", () => {
+    // June Solstice 2024-06-20 20:51 UTC -> Sun 90° tropical
+    const ss = calculateThaiAstrology({
+      birth: { calendar_era: "CE", year: 2024, month: 6, day: 20, hour: 20, minute: 51, second: 0, time_accuracy: "exact", birthplace: "UTC", latitude: 0, longitude: 0, iana_timezone: "UTC" },
+      config: { method: "nirayana", ayanamsa: "tropical" },
+    });
+    expect(Math.abs(normalizeAngleDiff(ss.natal.planets.find((p) => p.code === "sun")!.longitude_tropical - 90))).toBeLessThan(0.02);
+
+    // Great Conjunction 2020-12-21 18:20 UTC -> Jupiter & Saturn ~300.48° tropical
+    const gc = calculateThaiAstrology({
+      birth: { calendar_era: "CE", year: 2020, month: 12, day: 21, hour: 18, minute: 20, second: 0, time_accuracy: "exact", birthplace: "UTC", latitude: 0, longitude: 0, iana_timezone: "UTC" },
+      config: { method: "nirayana", ayanamsa: "tropical" },
+    });
+    const jup = gc.natal.planets.find((p) => p.code === "jupiter")!.longitude_tropical;
+    const sat = gc.natal.planets.find((p) => p.code === "saturn")!.longitude_tropical;
+    expect(Math.abs(normalizeAngleDiff(jup - sat))).toBeLessThan(0.02);
+    expect(Math.abs(normalizeAngleDiff(jup - 300.48))).toBeLessThan(0.05);
+
+    // New Moon 2000-01-06 18:14 UTC -> Moon - Sun ≈ 0°
+    const nm = calculateThaiAstrology({
+      birth: { calendar_era: "CE", year: 2000, month: 1, day: 6, hour: 18, minute: 14, second: 0, time_accuracy: "exact", birthplace: "UTC", latitude: 0, longitude: 0, iana_timezone: "UTC" },
+      config: { method: "nirayana", ayanamsa: "tropical" },
+    });
+    const nmDiff = normalizeAngleDiff(
+      nm.natal.planets.find((p) => p.code === "moon")!.longitude_tropical -
+        nm.natal.planets.find((p) => p.code === "sun")!.longitude_tropical
+    );
+    expect(Math.abs(nmDiff)).toBeLessThan(0.05);
+
+    // Mercury retrograde 2024-04-15 & Venus retrograde 2025-03-20
+    const mr = calculateThaiAstrology({
+      birth: { calendar_era: "CE", year: 2024, month: 4, day: 15, hour: 12, minute: 0, second: 0, time_accuracy: "exact", birthplace: "UTC", latitude: 0, longitude: 0, iana_timezone: "UTC" },
+      config: { method: "nirayana", ayanamsa: "lahiri" },
+    });
+    expect(mr.natal.planets.find((p) => p.code === "mercury")!.is_retrograde).toBe(true);
+
+    const vr = calculateThaiAstrology({
+      birth: { calendar_era: "CE", year: 2025, month: 3, day: 20, hour: 12, minute: 0, second: 0, time_accuracy: "exact", birthplace: "UTC", latitude: 0, longitude: 0, iana_timezone: "UTC" },
+      config: { method: "nirayana", ayanamsa: "lahiri" },
+    });
+    expect(vr.natal.planets.find((p) => p.code === "venus")!.is_retrograde).toBe(true);
+  });
+
+  it("regression: verifies Lahiri 1956 anchor, Sripati Bhava houses, and Chula Sakarat Harakhun", () => {
+    expect(Math.abs(computeAyanamsaDeg("lahiri", 2435553.5) - 23.25)).toBeLessThan(0.02);
+    const resolved = resolveDateTime({
+      calendar_era: "CE", year: 2026, month: 12, day: 18, hour: 12, minute: 0, second: 0,
+      iana_timezone: "Asia/Bangkok", wednesday_night_rahu: true,
+    });
+    const houses = computeHouses(12.5, "sripati_bhava", resolved, 100.5018, 24.22);
+    expect(houses).toHaveLength(12);
+    expect(houses[0].house_number).toBe(1);
+    expect(houses[11].house_number).toBe(12);
+    const cs = getChulaSakaratInfo(2461393.0, 2026);
+    expect(cs.chula_sakarat).toBe(1388);
+    expect(cs.harakhun).toBe(507224);
   });
 });

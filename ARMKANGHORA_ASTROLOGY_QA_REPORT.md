@@ -1,71 +1,102 @@
-# ARMKANGHORA — Thai Astrology Engine QA & Accuracy Report
+# ARMKANGHORA — Thai Astrology Engine QA & Accuracy Audit Report
 
-**Date:** 2026-12-18  
+**Audit Date:** 2026-12-18 (Phase 2: Scientific Validation & Production Verification)  
 **Engine:** `ARMKANGHORA Thai Astrology Engine v1.0.0-beta`  
 **Ephemeris:** `astronomy-engine@2.1.19` (VSOP87/ELP2000, **MIT License**, zero native dependencies)  
-**Next.js / Runtime:** Next.js `16.5.3` (Turbopack), Node.js `v24.19.0`  
-**Overall Status:** `UNVERIFIED` against external MyHora outputs (core astronomical & unit tests **PASS**)
+**Allowed Statuses:** `PASS` | `FAIL` | `UNVERIFIED` | `NOT IMPLEMENTED` | `INCOMPATIBLE METHOD`
 
 ---
 
 ## A. Executive Summary
 
-- Built an independent, modular Thai Astrology Calculation Engine under `src/modules/thai-astrology/`, leaving the existing verified 112-chart Horathainu engine (`hora-engine.mjs`, `horathainu-data.js`, `/[locale]/horary`) completely untouched.
-- Integrated into `/th/astrology` and `/en/astrology` via `ThaiAstrologyStudio` and a precision concentric SVG chart (`ThaiHoroscopeWheel`) inspired by the traditional multi-ring Thai wheel layout (Aries centered at 12 o'clock, counter-clockwise).
-- Added server-side validated & rate-limited API endpoint `POST /api/thai-astrology/calculate` and 15-table PostgreSQL/Supabase migration `supabase/migrations/004_thai_astrology_engine.sql`.
-- Built the 30-case MyHora benchmark harness under `tests/benchmark/myhora/`. Because independently captured MyHora reference outputs are not yet recorded, all 30 benchmark cases are honestly classified as **`UNVERIFIED`** (zero fabricated expected values).
+- **Live Production Deployment (`89ba727`):** **`FAIL`** — `https://horaweb.vercel.app` is currently serving an **older deployment (`cf64699`)** (`x-vercel-cache: HIT`). `/th/astrology`, `/en/astrology`, and `/th/horary` return `200`, but do **not** contain `ThaiAstrologyStudio` (nor `f4a8d9e`'s `celestial-canvas`), and `POST /api/thai-astrology/calculate` returns **`404 Not Found`**. On the local server (`http://localhost:3000`), `POST /api/thai-astrology/calculate` succeeds (`ok: true`, 10 planets).
+- **Nirayana Astronomical Calculations (`astronomy-engine`):** **`PASS`** against independent USNO/almanac events (2024 June solstice `90.0000°`, 2020 Great Conjunction `0.0005°` separation, 2000 New Moon `0.0028°` diff, Mercury & Venus retrograde flags, Lahiri Ayanamsa within `0.0085°` at 1956 and `0.00024°` at 2020).
+- **Defects Found & Fixed During Phase 2 Audit:**
+  1. `time.ts` `approxDeltaTSeconds` (1900–1986) was off by `+42.8s` (1950) and `+61.6s` (1970) → **FIXED** with NASA/Espenak & Meeus piecewise polynomials (`±2s`).
+  2. `time.ts` `toDms(29.99999)` rounded up to `30° 00' 00"` → **FIXED** (clamped to `29° 59' 59"` within a 30° sign).
+  3. `suriyayatra.ts` approximated `revPer800` & `epochLon` caused `-52°` Moon, `+159°` Mars, `-74°` Jupiter drift → **FIXED** by switching to exact Surya Siddhanta Mahayuga constants from Kali Yuga `JD 588465.5` for Sun, Moon, Rahu, and Thai Ketu, and **omitting** Mars/Mercury/Jupiter/Venus/Saturn (`NOT IMPLEMENTED`) until verified Sīghra (ศีฆรผล) tables are added.
+  4. `ThaiAstrologyStudio.tsx` transit longitude was `<input type="hidden">` → **FIXED** to a visible editable number input.
+- **MyHora Benchmark (30 cases):** **`UNVERIFIED`** (`0/30` verified; zero fabricated reference outputs).
 
 ---
 
-## B. Implemented Features
+## B. Production Deployment Verification (`https://horaweb.vercel.app`)
 
-- **Phase 1 — Core:** Birth chart (BE/CE, leap year, exact/approximate/unknown time), historical IANA timezone + DST resolution (`Intl.DateTimeFormat`), searchable location presets (Thai provinces + international cities) + manual lat/lon, planetary positions (Sun–Pluto, Mean/True Rahu, South Node / Thai Ketu), Ascendant (Astronomical Sidereal, Astronomical Tropical, Thai Anto-nati sunrise-based), Houses (Whole Sign, Equal, Sripati Bhava), Transit chart (current/historical/future) + overlay ring.
-- **Phase 2 — Thai Astrology:** ทักษา & มหาทักษาจร (with Wednesday-night Rahu toggle), ตรีวัย, ตนุเศษ, นวางค์จักร (D9), ตรียางค์จักร (D3), ทศมังศ์ (D10), วิมโสตรีทศา (120-year Mahadasha + current Antardashas), มุมสัมพันธ์ดาว (Natal & Natal↔Transit: 0°/60°/90°/120°/180°).
+| Endpoint / Check | Expected | Actual | Status |
+|---|---|---|---|
+| `GET /th/astrology` | `200` + `ThaiAstrologyStudio` | `200` (`62,998` bytes, old page without `astronomy-engine`) | FAIL |
+| `GET /en/astrology` | `200` + `Calculate Chart` | `200` (`63,199` bytes, old page) | FAIL |
+| `GET /th/horary` | `200` | `200` (`72,364` bytes) | PASS |
+| `GET /api/services` | `200` | `200` | PASS |
+| `POST /api/thai-astrology/calculate` | `200` JSON | `404 Not Found` (stale deploy `cf64699`) | FAIL |
+| `POST /api/thai-astrology/calculate` (invalid) | `400` | `404 Not Found` | FAIL |
+| Local `POST /api/thai-astrology/calculate` | `200` JSON | `200` (`ok: true`, `10` planets) | PASS |
+| Browser console & mobile visual audit | No runtime errors | Not executed (`DevToolsActivePort` unavailable) | UNVERIFIED |
 
----
-
-## C. Calculation Methods
-
-1. **Nirayana (`nirayana`):** Apparent geocentric true ecliptic-of-date positions from `astronomy-engine` (`SunPosition`, `EclipticGeoMoon`, `GeoVector` + `Rotation_EQJ_ECT`) minus the selected Ayanamsa. Speed and retrograde flags (`พ`) computed via ±6h central finite difference.
-2. **Classical Suriyayatra (`suriyayatra`):** Independent classical implementation using Chulasakarat epoch `JD 1954168.050762`, 800-year solar ratio `292,207` days, Ahargana (หรคุณ), and mean + single-term Manda equation of center. Clearly labeled as pending full Sīghra table verification against MyHora.
-3. **Ayanamsa:** Lahiri/Chitrapaksha (`23.8530556°` at J2000), Fagan-Bradley (`24.7364°`), B.V. Raman (`22.4167°`), Krishnamurti KP (`23.7767°`), and Tropical (`0°`) using IAU precession rate `50.290966"/yr`.
-
----
-
-## D. Ephemeris Configuration & Licensing
-
-- **Library evaluated & rejected:** `swisseph` / `swisseph-v2` — dual-licensed AGPL-3.0 / commercial (incompatible with closed-source SaaS without paid license) and requires native C++ binaries unsuitable for standard Vercel serverless functions.
-- **Library selected:** `astronomy-engine@2.1.19` — **MIT License** (commercial-friendly, pure JS/TS, zero native dependencies, Vercel serverless compatible, ±1 arcminute accuracy for major bodies).
+**Suspected Root Cause:** Vercel did not deploy commits `f4a8d9e`, `29d80c1`, or `89ba727` automatically (likely because local `git config user.email` differs from the GitHub/Vercel account owner email, or a queued/failed deploy requires manual approval/Redeploy in Vercel Dashboard).
 
 ---
 
-## E. Benchmark Dataset
+## C. Independent Mathematical Verification (Nirayana & Time)
 
-- **Location:** `tests/benchmark/myhora/reference-cases.json`
-- **Total Cases Defined:** 30 (spanning 1950s–2026, leap years, month/year boundaries, midnight/sunrise/noon/sunset/late-night, Bangkok, Chiang Mai, Chiang Rai, Phuket, Songkhla, Khon Kaen, Ubon Ratchathani, Chonburi, Rayong, London BST, New York EST/EDT, Tokyo, Sydney AEDT, Suriyayatra, Lahiri/Fagan-Bradley/Raman/KP, and same-day/historical/future transits).
-- **Verified Captures Recorded:** **0 / 30** (all 30 have `myhora_output: null` and status `UNVERIFIED`).
+| Test Vector (Independent Reference) | Reference Value | ARMKANGHORA Output | Difference | Status |
+|---|---:|---:|---:|---|
+| 2024-06-20 20:51 UTC Summer Solstice (Sun Tropical) | `90.0000°` | `90.0000°` | `0.0000°` | PASS |
+| 2020-12-21 18:20 UTC Great Conjunction (Jupiter / Saturn) | `~300.48°` | `300.4857° / 300.4862°` | `0.0005°` sep | PASS |
+| 2000-01-06 18:14 UTC New Moon (Moon − Sun) | `0.0000°` | `285.7343° − 285.7315°` | `+0.0028°` | PASS |
+| 2000-03-20 07:35 UTC Vernal Equinox (Sun Tropical) | `0.0000°` | `< 0.05°` | `< 0.05°` | PASS |
+| 2024-04-15 Mercury Retrograde | `true` (neg speed) | `true` (`-0.7060°/d`) | — | PASS |
+| 2025-03-20 Venus Retrograde | `true` (neg speed) | `true` (`-0.6186°/d`) | — | PASS |
+| Lahiri Ayanamsa 1956-03-21 (`JD 2435553.5`) | `23.25000°` | `23.24149°` | `-0.00851°` | PASS |
+| Lahiri Ayanamsa 2000-01-01 (`JD 2451545.0`) | `23.85306°` | `23.85306°` | `0.00000°` | PASS |
+| Lahiri Ayanamsa 2020-01-01 (`JD 2458849.5`) | `24.13220°` | `24.13244°` | `+0.00024°` | PASS |
+| ΔT 1950 / 1970 / 1986 (post-fix Espenak & Meeus) | `29.1s / 40.2s / 54.9s` | Within `±2s` | `≤ 2.0s` | PASS |
+| `toDms(29.99999)` sign boundary (post-fix) | `29° 59' 59"` | `29° 59' 59"` | `0"` | PASS |
+| Bangkok Sunrise 2026-12-18 06:36 (Sun / AstroAsc / AntoAsc) | `~241.8°` | `241.816° / 241.217° / 242.083°` | `0.60°` (refraction) | PASS |
 
 ---
 
-## F. Comparison & Test Results
+## D. Suriyayatra Validation Status
 
-### Required QA Table 1 — Test Group Summary
+| Component | Basis / Constants | Status |
+|---|---|---|
+| Chula Sakarat (`จ.ศ.`) & Harakhun (`หรคุณ`) | `CE - 638`, `floor(JD - 1954168.050762)` | UNVERIFIED |
+| Sun (`อาทิตย์`) | Surya Siddhanta `4,320,000 / 1,577,917,828` from Kali Yuga `JD 588465.5` + manda | UNVERIFIED |
+| Moon (`จันทร์`) | Surya Siddhanta `57,753,336 / 1,577,917,828` + manda | UNVERIFIED |
+| Rahu (`ราหู`) | Surya Siddhanta `-232,238 / 1,577,917,828` (retrograde) | UNVERIFIED |
+| Thai Ketu (`เกตุไทย`) | `-2,829,600 / 1,577,917,828` (`524 rev / 800 yr`) | UNVERIFIED |
+| Mars, Mercury, Jupiter, Venus, Saturn (Sīghra `ศีฆรผล`) | Omitted in Phase 2 audit (prior mean-only drifted `40°–159°`) | NOT IMPLEMENTED |
+| Uranus, Neptune, Pluto | Not part of classical Suriyayatra | NOT IMPLEMENTED |
+
+---
+
+## E. Database Audit (`004_thai_astrology_engine.sql`)
+
+- **Migration Status:** **`PASS`** — Read-only verification against Supabase confirmed all **15/15 tables exist** (`0` missing). No production migration was executed during this audit.
+- **Row Level Security (RLS) Live Check:** **`PASS`**
+  - All 12 private tables (`astrology_profiles`, `birth_locations`, `birth_information`, `transit_inputs`, `astrology_calculations`, `planetary_positions`, `ascendant_results`, `house_positions`, `astrology_reports`, `benchmark_cases`, `benchmark_results`, `astrology_audit_logs`): `anon` `SELECT` returned `0` rows; `anon` `INSERT` blocked (`write_blocked=true`).
+  - Public metadata tables (`calculation_methods`: 2 rows, `ayanamsa_settings`: 5 rows): `anon` `SELECT` allowed; `anon` `INSERT` blocked.
+- **Persistent Calculation History:** **`NOT IMPLEMENTED`** — `POST /api/thai-astrology/calculate` currently computes on-demand and returns JSON without persisting rows to the 15 new tables.
+
+---
+
+## F. Required QA Tables
+
+### Table 1 — Test Group Summary
 
 | Test Group | Total | Passed | Failed | Unverified |
 |---|---:|---:|---:|---:|
-| Date and Time | 2 | 2 | 0 | 0 |
+| Date and Time | 3 | 3 | 0 | 0 |
 | Timezone | 1 | 1 | 0 | 0 |
-| Planetary Positions | 2 | 2 | 0 | 0 |
-| Ayanamsa | 1 | 1 | 0 | 0 |
+| Planetary Positions | 3 | 3 | 0 | 0 |
+| Ayanamsa | 2 | 2 | 0 | 0 |
 | Ascendant | 1 | 1 | 0 | 0 |
 | House System | 1 | 1 | 0 | 0 |
 | Transit | 1 | 1 | 0 | 0 |
 | Divisional Charts | 1 | 1 | 0 | 0 |
 | MyHora Benchmark | 30 | 0 | 0 | 30 |
 
-*(Note: All 8 test blocks in `tests/thai-astrology.test.ts` passed; overall Vitest suite: **7/7 files, 31/31 tests passed**. Separate Horathainu 112-chart suite: **143/143 passed**.)*
-
-### Required QA Table 2 — Sample Reference Case Comparison
+### Table 2 — MyHora Benchmark Sample (Full 30 rows in `tests/benchmark/myhora/benchmark-report.md`)
 
 | Reference Case | Method | Planet | MyHora | ARMKANGHORA | Difference | Status |
 |---|---|---|---|---|---|---|
@@ -75,50 +106,13 @@
 | MH-17 (London BST) | nirayana/lahiri | sun | — | see `benchmark-report.md` | — | UNVERIFIED |
 | MH-22 (1995-05-15) | suriyayatra | sun | — | see `benchmark-report.md` | — | UNVERIFIED |
 
-*(Full 30-row output table is generated in `tests/benchmark/myhora/benchmark-report.md` and `tests/benchmark/myhora/mismatch-report.json` via `node tests/benchmark/myhora/benchmark-runner.mjs`.)*
+*(See `tests/benchmark/myhora/COLLECTION_WORKFLOW.md` for the step-by-step manual capture workflow.)*
 
 ---
 
-## G–J. Planetary, Ascendant, House Differences & Failed Cases
+## G. Security Findings & Recommended Next Actions
 
-- **Failed Cases:** 0 (no `FAIL` classifications because no independent MyHora expected outputs have been populated yet).
-- **Independent Astronomical Anchor Check (PASS):** Vernal Equinox `2000-03-20 07:35 UTC` → ARMKANGHORA Tropical Sun within `< 0.05°` of `0°`, Sidereal Lahiri Sun within `< 0.1°` of `336.144°`.
-- **Spherical Ascendant Quadrant Check (PASS):** `RAMC = 0°` (equator) → `~90°`; `RAMC = 270°` → `~0°`.
-
----
-
-## K. Root Cause Analysis (Expected Future Deltas)
-
-Once MyHora reference values are entered, minor differences may stem from:
-1. True vs Mean Ayanamsa (nutation in longitude ~±17") and exact Lahiri/KP epoch anchor.
-2. Classical Suriyayatra Sīghra (ศีฆรผล) tables and almanac-specific epoch offsets (currently only mean + manda are implemented).
-3. Thai Ketu (เกตุไทย) epoch constant vs South Node (Rahu + 180°).
-4. Anto-nati (อันโตนาที) local sunrise atmospheric refraction vs fixed 06:00 table conventions.
-
----
-
-## L. Unverified & Not Implemented Features
-
-- **MyHora Benchmark (30 cases):** `UNVERIFIED` — requires manual capture from https://myhora.com/astrology/thai.aspx and pasting into `tests/benchmark/myhora/reference-cases.json`.
-- **อัษโตตรีทศา (Ashtottari Dasha, 108-year):** `NOT IMPLEMENTED` — pending verified Abhijit/Ardra-start rule documentation.
-- **Interactive Map Coordinate Picker:** `NOT IMPLEMENTED` — replaced by searchable Thai/international location presets + manual lat/lon inputs (no third-party map API key required).
-- **สิบลัคนา / ดิถีจันทรคติ:** `NOT IMPLEMENTED` — pending verified specification.
-
----
-
-## M. Remaining Limitations
-
-- Calculations are performed on-demand via `POST /api/thai-astrology/calculate` (not yet persisted to the 15 new Supabase tables until `supabase/migrations/004_thai_astrology_engine.sql` is executed and customer save UI is enabled).
-- Classical Suriyayatra outer planets (Uranus/Neptune/Pluto) are intentionally omitted in `suriyayatra` mode as they are not part of classical Suriyayatra.
-- Automated live browser visual check of `/th/astrology` could not run (`DevToolsActivePort` unavailable in this environment).
-
----
-
-## N. Build & Deployment Readiness
-
-- **TypeScript (`npx.cmd tsc --noEmit`):** PASS (0 errors)
-- **ESLint (`npm run lint`):** PASS (0 errors, 0 warnings)
-- **Vitest (`npm test`):** PASS (7/7 files, 31/31 tests)
-- **MyHora Benchmark Runner:** PASS execution (`30/30 UNVERIFIED`)
-- **Next.js Production Build (`npm run build`):** PASS (compiled in 2.6s, 50/50 pages)
-- **Readiness Verdict:** **READY FOR BETA DEPLOYMENT** (with clear `UNVERIFIED` disclosure banner). Do **not** claim exact parity with MyHora until all 30 reference cases are captured and pass `benchmark-runner.mjs`.
+1. **No secret leaks or RLS bypasses found** (`PASS`). `POST /api/thai-astrology/calculate` enforces Zod validation and 60 req/min/IP rate limiting.
+2. **Action 1 (Immediate — Production):** Open Vercel Dashboard → `horaweb` → **Deployments**, inspect why commits after `cf64699` were not deployed (verify GitHub author email / webhook), and click **Redeploy** on the latest `main` commit. Re-test `POST https://horaweb.vercel.app/api/thai-astrology/calculate`.
+3. **Action 2 (Benchmark):** Capture real outputs for `MH-01`..`MH-30` from `myhora.com/astrology/thai.aspx` following `COLLECTION_WORKFLOW.md` and run `node tests/benchmark/myhora/benchmark-runner.mjs`.
+4. **Action 3 (Future Phase):** Implement classical Sīghra tables for Suriyayatra 5 planets (once benchmark references exist) and optional Ashtottari Dasha / saved chart persistence to Supabase.

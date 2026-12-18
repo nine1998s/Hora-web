@@ -34,6 +34,7 @@ export * from "./time";
 export * from "./ayanamsa";
 export * from "./divisional";
 export { getPlanetaryPositions } from "./ephemeris";
+export { getChulaSakaratInfo } from "./suriyayatra";
 export { computeAscendant, computeAstronomicalAscendantTropical } from "./ascendant";
 export { computeHouses } from "./houses";
 export { computeTaksa, computeTriWai, computeVimshottariDasha, computeAspects } from "./thai-techniques";

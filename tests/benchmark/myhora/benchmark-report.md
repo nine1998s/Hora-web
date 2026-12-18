@@ -1,6 +1,6 @@
 # MyHora Reference Benchmark Report
 
-- **Generated:** 2026-12-18T09:02:52.159Z
+- **Generated:** 2026-12-18T09:21:00.847Z
 - **Total Cases:** 30
 - **PASS:** 0 | **FAIL:** 0 | **UNVERIFIED:** 30 | **INCOMPATIBLE METHOD:** 0
 
@@ -27,9 +27,9 @@
 | MH-19 | intl_nyc_edt | nirayana | lahiri | 112.819° | 296.457° | — | UNVERIFIED |
 | MH-20 | intl_tokyo | nirayana | lahiri | 326.296° | 110.486° | — | UNVERIFIED |
 | MH-21 | intl_sydney | nirayana | lahiri | 248.732° | 301.857° | — | UNVERIFIED |
-| MH-22 | suriyayatra_1 | suriyayatra | lahiri | 29.680° | 84.826° | — | UNVERIFIED |
-| MH-23 | suriyayatra_2 | suriyayatra | lahiri | 0.410° | 94.152° | — | UNVERIFIED |
-| MH-24 | suriyayatra_3 | suriyayatra | lahiri | 241.521° | 0.277° | — | UNVERIFIED |
+| MH-22 | suriyayatra_1 | suriyayatra | lahiri | 29.724° | 84.826° | — | UNVERIFIED |
+| MH-23 | suriyayatra_2 | suriyayatra | lahiri | 0.459° | 94.152° | — | UNVERIFIED |
+| MH-24 | suriyayatra_3 | suriyayatra | lahiri | 241.582° | 0.277° | — | UNVERIFIED |
 | MH-25 | ayanamsa_fagan | nirayana | fagan_bradley | 29.146° | 80.260° | — | UNVERIFIED |
 | MH-26 | ayanamsa_raman | nirayana | raman | 31.466° | 82.580° | — | UNVERIFIED |
 | MH-27 | ayanamsa_kp | nirayana | krishnamurti | 30.106° | 81.220° | — | UNVERIFIED |

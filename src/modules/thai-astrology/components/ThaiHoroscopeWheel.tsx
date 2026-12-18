@@ -1,28 +1,58 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
+import {
+  Compass,
+  GitBranch,
+  Maximize2,
+  RotateCcw,
+  Sparkles,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import {
   HOUSES_META,
   NAKSHATRAS,
   PLANETS_META,
   ZODIAC_SIGNS_META,
 } from "../constants";
-import type { ChartSnapshot, PlanetPosition } from "../types";
+import type { AspectRecord, ChartSnapshot, PlanetCode, PlanetPosition } from "../types";
+import {
+  CX,
+  CY,
+  RADII,
+  WHEEL_SIZE,
+  describeSectorPath,
+  polar,
+  spreadAngularItems,
+  tangentialTextRotation,
+} from "./wheel-math";
+import { useWheelZoom } from "./useWheelZoom";
+import { WheelInspectorPanel, type WheelSelection } from "./WheelInspectorPanel";
 
 export type WheelMode = "rasi" | "bhava" | "navamsa" | "drekkana" | "dasamsa";
 
-const CX = 340;
-const CY = 340;
+const ASPECT_COLORS: Record<AspectRecord["type"], string> = {
+  conjunction: "#D6B66C",
+  opposition: "#E87A5D",
+  trine: "#7CC4FA",
+  square: "#F08CAE",
+  sextile: "#6FD195",
+};
 
-/** Maps ecliptic longitude [0, 360) to SVG radians with เมษ (0°–30°) centered at 12 o'clock, counter-clockwise */
-function lonToRad(lonDeg: number): number {
-  return ((-75 - lonDeg) * Math.PI) / 180;
-}
-
-function polar(r: number, lonDeg: number): { x: number; y: number } {
-  const a = lonToRad(lonDeg);
-  return { x: CX + r * Math.cos(a), y: CY + r * Math.sin(a) };
-}
+/** Deterministic background stars inside the observatory stage */
+const BG_STARS = Array.from({ length: 64 }, (_, i) => {
+  const s1 = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+  const s2 = Math.sin(i * 269.5 + 183.3) * 43758.5453;
+  const s3 = Math.sin(i * 419.2 + 74.7) * 43758.5453;
+  const f = (n: number) => n - Math.floor(n);
+  return {
+    x: f(s1) * WHEEL_SIZE,
+    y: f(s2) * WHEEL_SIZE,
+    r: 0.6 + f(s3) * 1.4,
+    o: 0.18 + f(s1 + s2) * 0.45,
+  };
+});
 
 function getSignForMode(p: PlanetPosition, mode: WheelMode): number {
   switch (mode) {
@@ -37,50 +67,44 @@ function getSignForMode(p: PlanetPosition, mode: WheelMode): number {
   }
 }
 
-interface PinItem {
-  id: string;
-  label: string;
-  lon: number;
-  displayLon: number;
-  shortDeg: string;
-  color: string;
-  isAsc?: boolean;
-  isRetro?: boolean;
-}
-
-/** Gently spreads outer pointer pin angles so close conjunctions stay legible */
-function spreadPins(items: PinItem[], minGapDeg = 7.5): PinItem[] {
-  if (items.length <= 1) return items;
-  const sorted = [...items].sort((a, b) => a.lon - b.lon).map((it) => ({ ...it, displayLon: it.lon }));
-  for (let pass = 0; pass < 6; pass++) {
-    for (let i = 0; i < sorted.length; i++) {
-      const next = sorted[(i + 1) % sorted.length];
-      let diff = next.displayLon - sorted[i].displayLon;
-      if (i === sorted.length - 1) diff += 360;
-      if (diff < minGapDeg) {
-        const push = (minGapDeg - diff) / 2;
-        sorted[i].displayLon = (sorted[i].displayLon - push + 360) % 360;
-        next.displayLon = (next.displayLon + push) % 360;
-      }
-    }
-  }
-  return sorted;
+function getEffectiveLon(p: PlanetPosition, mode: WheelMode): number {
+  if (mode === "rasi" || mode === "bhava") return p.longitude;
+  return getSignForMode(p, mode) * 30 + 15;
 }
 
 export function ThaiHoroscopeWheel({
   natal,
   transit,
+  aspects = [],
   mode = "rasi",
   locale = "th",
   showTransit = true,
 }: {
   natal: ChartSnapshot;
   transit: ChartSnapshot | null;
+  aspects?: AspectRecord[];
   mode?: WheelMode;
   locale?: "th" | "en";
   showTransit?: boolean;
 }) {
   const isEn = locale === "en";
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const cameraGroupRef = useRef<SVGGElement | null>(null);
+  const {
+    detailLevel,
+    zoomPercent,
+    isDragging,
+    zoomIn,
+    zoomOut,
+    resetView,
+    focusPoint,
+  } = useWheelZoom(svgRef, cameraGroupRef);
+
+  const [selection, setSelection] = useState<WheelSelection>({ kind: "none" });
+  const [showAspects, setShowAspects] = useState(true);
+  const [showNakshatraPadas, setShowNakshatraPadas] = useState(true);
+  const [showConstellation, setShowConstellation] = useState(true);
+
   const asc = natal.ascendant;
   const ascSign = asc
     ? mode === "navamsa"
@@ -91,347 +115,832 @@ export function ThaiHoroscopeWheel({
           ? asc.dasamsa_sign
           : asc.sign_index
     : null;
+  const ascEffectiveLon = asc
+    ? mode === "rasi" || mode === "bhava"
+      ? asc.longitude
+      : (ascSign ?? 0) * 30 + 15
+    : null;
 
-  const natalBySign = useMemo(() => {
-    const map: string[][] = Array.from({ length: 12 }, () => []);
-    if (asc && ascSign !== null) {
-      map[ascSign].push("ลั");
-    }
-    for (const p of natal.planets) {
-      const s = getSignForMode(p, mode);
-      map[s].push(p.is_retrograde ? `${p.thai_numeral}พ` : p.thai_numeral);
-    }
-    return map;
-  }, [natal.planets, asc, ascSign, mode]);
+  // Spread natal & transit planet visual positions without mutating underlying calculation data
+  const natalMarkers = useMemo(() => {
+    const raw = natal.planets.map((p) => ({
+      id: p.code,
+      planet: p,
+      lon: getEffectiveLon(p, mode),
+    }));
+    return spreadAngularItems(raw, mode === "rasi" || mode === "bhava" ? 13 : 11);
+  }, [natal.planets, mode]);
 
-  const transitBySign = useMemo(() => {
-    const map: string[][] = Array.from({ length: 12 }, () => []);
-    if (!transit || !showTransit) return map;
-    for (const p of transit.planets) {
-      const s = getSignForMode(p, mode);
-      map[s].push(p.thai_numeral);
-    }
-    return map;
+  const transitMarkers = useMemo(() => {
+    if (!transit || !showTransit) return [];
+    const raw = transit.planets.map((p) => ({
+      id: p.code,
+      planet: p,
+      lon: getEffectiveLon(p, mode),
+    }));
+    return spreadAngularItems(raw, 10);
   }, [transit, showTransit, mode]);
 
-  const pins = useMemo(() => {
-    if (mode !== "rasi" && mode !== "bhava") return [];
-    const raw: PinItem[] = natal.planets.map((p) => ({
-      id: p.code,
-      label: p.thai_numeral,
-      lon: p.longitude,
-      displayLon: p.longitude,
-      shortDeg: `${ZODIAC_SIGNS_META[p.sign_index].short_th} ${p.dms.short}`,
-      color: PLANETS_META[p.code].color,
-      isRetro: p.is_retrograde,
-    }));
-    if (asc) {
-      raw.push({
-        id: "asc",
-        label: "ลั",
-        lon: asc.longitude,
-        displayLon: asc.longitude,
-        shortDeg: `${ZODIAC_SIGNS_META[asc.sign_index].short_th} ${asc.dms.short}`,
-        color: "#D6B66C",
-        isAsc: true,
-      });
+  const handleSelect = (next: WheelSelection) => {
+    setSelection(next);
+    if (next.kind === "none") {
+      resetView();
+      return;
     }
-    return spreadPins(raw, 8.2);
-  }, [natal.planets, asc, mode]);
-
-  const modeTitle: Record<WheelMode, { th: string; en: string }> = {
-    rasi: { th: "ราศีจักร", en: "Rasi (D1)" },
-    bhava: { th: "ภวจักร", en: "Bhava" },
-    navamsa: { th: "นวางค์จักร", en: "Navamsa (D9)" },
-    drekkana: { th: "ตรียางค์จักร", en: "Drekkana (D3)" },
-    dasamsa: { th: "ทศมังศ์", en: "Dasamsa (D10)" },
+    if (next.kind === "zodiac") {
+      focusPoint(next.signIndex * 30 + 15, (RADII.zodiacOuter + RADII.houseInner) / 2, 1.95, 1.05);
+      return;
+    }
+    if (next.kind === "house") {
+      const signIdx = ascSign !== null ? (ascSign + next.houseNumber - 1) % 12 : next.houseNumber - 1;
+      focusPoint(signIdx * 30 + 15, (RADII.houseOuter + RADII.natalOrbit) / 2, 2.05, 0.95);
+      return;
+    }
+    if (next.kind === "ascendant" && ascEffectiveLon !== null) {
+      focusPoint(ascEffectiveLon, RADII.natalOrbit, 2.35, 0.9);
+      return;
+    }
+    if (next.kind === "planet") {
+      const found = natalMarkers.find((m) => m.id === next.code);
+      if (found) focusPoint(found.displayLon, RADII.natalOrbit, 2.35, 0.9);
+    }
   };
 
+  const handleReset = () => {
+    setSelection({ kind: "none" });
+    resetView();
+  };
+
+  const modeTitle: Record<WheelMode, { th: string; en: string }> = {
+    rasi: { th: "ดวงจักร", en: "Rasi (D1)" },
+    bhava: { th: "ภวจักร", en: "Bhava" },
+    navamsa: { th: "นวางค์ D9", en: "Navamsa (D9)" },
+    drekkana: { th: "ตรียางค์ D3", en: "Drekkana (D3)" },
+    dasamsa: { th: "ทศมังศ์ D10", en: "Dasamsa (D10)" },
+  };
+
+  const focusedSignIndex =
+    selection.kind === "zodiac"
+      ? selection.signIndex
+      : selection.kind === "house"
+        ? ascSign !== null
+          ? (ascSign + selection.houseNumber - 1) % 12
+          : selection.houseNumber - 1
+        : null;
+
+  const focusedPlanetCode: PlanetCode | null = selection.kind === "planet" ? selection.code : null;
+  const showPadaLines = showNakshatraPadas && (detailLevel !== "overview" || zoomPercent >= 120);
+  const showPadaNumbers = showNakshatraPadas && detailLevel === "close";
+
   return (
-    <div className="relative mx-auto w-full max-w-[680px]">
-      <svg
-        viewBox="0 0 680 680"
-        className="h-auto w-full select-none"
-        role="img"
-        aria-label={isEn ? `Thai horoscope ${modeTitle[mode].en} chart` : `ผังดวงชะตาไทย ${modeTitle[mode].th}`}
-      >
-        <defs>
-          <radialGradient id="wheelBg" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#17233B" />
-            <stop offset="72%" stopColor="#10182C" />
-            <stop offset="100%" stopColor="#0B1120" />
-          </radialGradient>
-        </defs>
-
-        {/* Base cosmic circle */}
-        <circle cx={CX} cy={CY} r={266} fill="url(#wheelBg)" stroke="#D6B66C" strokeWidth={1.5} strokeOpacity={0.65} />
-
-        {/* 1. Degree ticks (360°, every 1° fine, 5° mid, 10° strong, 30° zodiac boundary) */}
-        {Array.from({ length: 180 }, (_, i) => i * 2).map((deg) => {
-          const isSign = deg % 30 === 0;
-          const isTen = deg % 10 === 0;
-          const rIn = isSign ? 242 : isTen ? 248 : 254;
-          const p1 = polar(rIn, deg);
-          const p2 = polar(260, deg);
-          return (
-            <line
-              key={deg}
-              x1={p1.x}
-              y1={p1.y}
-              x2={p2.x}
-              y2={p2.y}
-              stroke={isSign ? "#D6B66C" : "#B9B5AD"}
-              strokeWidth={isSign ? 1.4 : isTen ? 0.8 : 0.4}
-              strokeOpacity={isSign ? 0.9 : isTen ? 0.45 : 0.25}
-            />
-          );
-        })}
-
-        {/* Concentric rings */}
-        <circle cx={CX} cy={CY} r={260} fill="none" stroke="#D6B66C" strokeWidth={0.8} strokeOpacity={0.5} />
-        <circle cx={CX} cy={CY} r={242} fill="none" stroke="#D6B66C" strokeWidth={0.8} strokeOpacity={0.45} />
-        <circle cx={CX} cy={CY} r={198} fill="none" stroke="#D6B66C" strokeWidth={0.9} strokeOpacity={0.55} />
-        <circle cx={CX} cy={CY} r={160} fill="none" stroke="#D6B66C" strokeWidth={1.2} strokeOpacity={0.75} />
-        <circle cx={CX} cy={CY} r={54} fill="#0D1526" stroke="#D6B66C" strokeWidth={1.2} strokeOpacity={0.85} />
-
-        {/* 2. 27 Nakshatra & ฤกษ์ dividers + labels */}
-        {NAKSHATRAS.map((nak) => {
-          const startLon = (nak.index * 360) / 27;
-          const midLon = ((nak.index + 0.5) * 360) / 27;
-          const p1 = polar(198, startLon);
-          const p2 = polar(242, startLon);
-          const tp = polar(221, midLon);
-          const rotDeg = -75 - midLon + 90;
-          const readableRot = rotDeg < -90 && rotDeg > -270 ? rotDeg + 180 : rotDeg;
-          return (
-            <g key={nak.index}>
-              <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke="#D6B66C" strokeWidth={0.45} strokeOpacity={0.35} />
-              <text
-                x={tp.x}
-                y={tp.y}
-                fill="#D6C8A4"
-                fontSize={7.2}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                transform={`rotate(${readableRot} ${tp.x} ${tp.y})`}
-                opacity={0.85}
-              >
-                {nak.th}
-              </text>
-              <text
-                x={tp.x}
-                y={tp.y + 8.5}
-                fill="#9FA8BC"
-                fontSize={5.8}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                transform={`rotate(${readableRot} ${tp.x} ${tp.y})`}
-                opacity={0.78}
-              >
-                {nak.roek_th}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* 3. 12 Zodiac sector dividers (from center square to outer rim) + transit ring */}
-        {ZODIAC_SIGNS_META.map((sign) => {
-          const boundaryLon = sign.index * 30;
-          const midLon = boundaryLon + 15;
-          const inner = polar(54, boundaryLon);
-          const outer = polar(272, boundaryLon);
-          const signLabelPt = polar(278, midLon);
-          const natalPt = polar(112, midLon);
-          const transitPt = polar(179, midLon);
-          const houseNum = ascSign !== null ? ((sign.index - ascSign + 12) % 12) + 1 : null;
-          const houseLabel = houseNum ? HOUSES_META[houseNum - 1].th : "";
-          const housePt = polar(74, midLon);
-          const isAscSector = ascSign === sign.index;
-
-          return (
-            <g key={sign.index}>
-              <line
-                x1={inner.x}
-                y1={inner.y}
-                x2={outer.x}
-                y2={outer.y}
-                stroke={isAscSector ? "#F5D98E" : "#D6B66C"}
-                strokeWidth={isAscSector ? 1.5 : 0.9}
-                strokeOpacity={isAscSector ? 0.95 : 0.5}
-              />
-              {/* Zodiac sign name just outside degree ring */}
-              <text
-                x={signLabelPt.x}
-                y={signLabelPt.y}
-                fill={isAscSector ? "#F5D98E" : "#D6B66C"}
-                fontSize={10.5}
-                fontWeight={isAscSector ? 700 : 500}
-                textAnchor="middle"
-                dominantBaseline="middle"
-              >
-                {isEn ? sign.en.slice(0, 3).toUpperCase() : sign.th}
-              </text>
-
-              {/* House label inside core */}
-              {houseLabel && (
-                <text
-                  x={housePt.x}
-                  y={housePt.y}
-                  fill="#90A4C8"
-                  fontSize={7.8}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                  opacity={0.85}
-                >
-                  {houseLabel}
-                </text>
-              )}
-
-              {/* Natal Thai numerals inside sector */}
-              <text
-                x={natalPt.x}
-                y={natalPt.y}
-                fill={isAscSector ? "#FFF5D6" : "#F8F5EF"}
-                fontSize={natalBySign[sign.index].length > 3 ? 13 : 16}
-                fontWeight={600}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                letterSpacing={1.5}
-              >
-                {natalBySign[sign.index].join(" ")}
-              </text>
-
-              {/* Transit Thai numerals in outer band (160..198) */}
-              {transitBySign[sign.index].length > 0 && (
-                <text
-                  x={transitPt.x}
-                  y={transitPt.y}
-                  fill="#7CC4FA"
-                  fontSize={11.5}
-                  fontWeight={600}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                  letterSpacing={1}
-                >
-                  {transitBySign[sign.index].join(" ")}
-                </text>
-              )}
-            </g>
-          );
-        })}
-
-        {/* Bhava house cusp dashed markers */}
-        {mode === "bhava" &&
-          natal.houses.map((h) => {
-            const p1 = polar(54, h.cusp_longitude);
-            const p2 = polar(160, h.cusp_longitude);
-            return (
-              <line
-                key={`cusp-${h.house_number}`}
-                x1={p1.x}
-                y1={p1.y}
-                x2={p2.x}
-                y2={p2.y}
-                stroke="#7EE0E0"
-                strokeWidth={0.9}
-                strokeDasharray="3 3"
-                strokeOpacity={0.7}
-              />
-            );
-          })}
-
-        {/* 4. Outer radial pointer pins with exact degree/arcmin (Rasi & Bhava modes) */}
-        {pins.map((pin) => {
-          const anchor = polar(242, pin.lon);
-          const dotPt = polar(306, pin.displayLon);
-          const textPt = polar(324, pin.displayLon);
-          const isLeft = textPt.x < CX;
-          return (
-            <g key={pin.id}>
-              <line
-                x1={anchor.x}
-                y1={anchor.y}
-                x2={dotPt.x}
-                y2={dotPt.y}
-                stroke={pin.color}
-                strokeWidth={pin.isAsc ? 1.3 : 0.75}
-                strokeOpacity={0.75}
-              />
-              <circle cx={anchor.x} cy={anchor.y} r={2} fill={pin.color} />
-              <circle
-                cx={dotPt.x}
-                cy={dotPt.y}
-                r={9.5}
-                fill={pin.isAsc ? "#D6B66C" : "#17233B"}
-                stroke={pin.color}
-                strokeWidth={1.3}
-              />
-              <text
-                x={dotPt.x}
-                y={dotPt.y + 0.5}
-                fill={pin.isAsc ? "#10182C" : "#F8F5EF"}
-                fontSize={9.5}
-                fontWeight={700}
-                textAnchor="middle"
-                dominantBaseline="middle"
-              >
-                {pin.label}
-              </text>
-              <text
-                x={textPt.x}
-                y={textPt.y}
-                fill={pin.isAsc ? "#F5D98E" : "#B9B5AD"}
-                fontSize={7.2}
-                textAnchor={isLeft ? "end" : "start"}
-                dominantBaseline="middle"
-              >
-                {pin.shortDeg}
-                {pin.isRetro ? " (พ)" : ""}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* 5. Center crest */}
-        <rect
-          x={CX - 34}
-          y={CY - 34}
-          width={68}
-          height={68}
-          rx={6}
-          fill="#0B1120"
-          stroke="#D6B66C"
-          strokeWidth={1}
-          strokeOpacity={0.75}
-        />
-        <text x={CX} y={CY - 12} fill="#D6B66C" fontSize={9} fontWeight={600} textAnchor="middle">
-          {isEn ? modeTitle[mode].en : modeTitle[mode].th}
-        </text>
-        <text x={CX} y={CY + 4} fill="#F8F5EF" fontSize={12} fontWeight={700} textAnchor="middle">
-          {asc ? asc.dms.short : "—"}
-        </text>
-        <text x={CX} y={CY + 19} fill="#9FA8BC" fontSize={7.5} textAnchor="middle">
-          {asc ? (isEn ? ZODIAC_SIGNS_META[asc.sign_index].en : `ลัคนา${ZODIAC_SIGNS_META[asc.sign_index].th}`) : isEn ? "No Asc" : "ไม่ระบุเวลา"}
-        </text>
-      </svg>
-
-      {/* Legend */}
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-4 text-[11px] text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-cream" />
-          {isEn ? "Natal planets (inner)" : "ดาวกำเนิด (วงใน)"}
-        </span>
-        {transit && showTransit && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#7CC4FA]" />
-            {isEn ? "Transit planets (middle)" : "ดาวจร (วงกลาง)"}
+    <div
+      data-testid="horoscope-observatory"
+      className="grid gap-5 rounded-3xl border border-gold/30 bg-[#0D1528]/90 p-3 shadow-2xl sm:p-5 lg:grid-cols-12"
+    >
+      {/* Left/Center: Interactive 9-Layer SVG Observatory Stage (fixed aspect, 0px layout shift) */}
+      <div className="relative overflow-hidden rounded-2xl border border-gold/20 bg-navy lg:col-span-8">
+        {/* Persistent Top-Left Zoom & Fit Controls */}
+        <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={zoomIn}
+            aria-label={isEn ? "Zoom in" : "ซูมเข้า"}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gold/35 bg-navy/85 text-gold backdrop-blur-md transition-colors hover:bg-gold hover:text-navy"
+          >
+            <ZoomIn className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={zoomOut}
+            aria-label={isEn ? "Zoom out" : "ซูมออก"}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gold/35 bg-navy/85 text-gold backdrop-blur-md transition-colors hover:bg-gold hover:text-navy"
+          >
+            <ZoomOut className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label={isEn ? "Reset view" : "รีเซ็ตมุมมอง"}
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-gold/35 bg-navy/85 px-2.5 text-[11px] font-medium text-cream backdrop-blur-md transition-colors hover:border-gold hover:text-gold"
+          >
+            <Maximize2 className="h-3 w-3" />
+            <span className="hidden sm:inline">{isEn ? "Fit" : "พอดีจอ"}</span>
+          </button>
+          <span
+            data-testid="wheel-zoom-readout"
+            className="rounded-full border border-gold/20 bg-navy/75 px-2.5 py-1 font-mono text-[10px] text-gold/90"
+          >
+            {zoomPercent}% · {detailLevel.toUpperCase()}
           </span>
-        )}
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-gold" />
-          {isEn ? "Ascendant (ลั) · (พ) = Retrograde" : "ลัคนา (ลั) · (พ) = ดาวพักร์/ถอยหลัง"}
-        </span>
+        </div>
+
+        {/* Persistent Top-Right Layer Toggles */}
+        <div className="absolute top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5">
+          {asc && (
+            <button
+              type="button"
+              onClick={() => handleSelect({ kind: "ascendant" })}
+              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] backdrop-blur-md transition-colors ${
+                selection.kind === "ascendant"
+                  ? "border-gold bg-gold text-navy font-semibold"
+                  : "border-gold/30 bg-navy/85 text-gold hover:border-gold"
+              }`}
+            >
+              <Compass className="h-3 w-3" />
+              ลั
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowAspects((v) => !v)}
+            aria-pressed={showAspects}
+            className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] backdrop-blur-md transition-colors ${
+              showAspects
+                ? "border-[#7CC4FA]/60 bg-[#7CC4FA]/15 text-[#7CC4FA]"
+                : "border-gold/20 bg-navy/80 text-muted"
+            }`}
+          >
+            <GitBranch className="h-3 w-3" />
+            <span className="hidden sm:inline">{isEn ? "Aspects" : "มุมดาว"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowNakshatraPadas((v) => !v)}
+            aria-pressed={showNakshatraPadas}
+            className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] backdrop-blur-md transition-colors ${
+              showNakshatraPadas
+                ? "border-gold/50 bg-gold/15 text-gold"
+                : "border-gold/20 bg-navy/80 text-muted"
+            }`}
+          >
+            <Sparkles className="h-3 w-3" />
+            <span className="hidden sm:inline">{isEn ? "Pada" : "บาทฤกษ์"}</span>
+          </button>
+        </div>
+
+        {/* Main 9-Layer SVG Canvas */}
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${WHEEL_SIZE} ${WHEEL_SIZE}`}
+          className={`block aspect-square h-auto w-full touch-none select-none ${
+            isDragging ? "cursor-grabbing" : zoomPercent > 102 ? "cursor-grab" : "cursor-default"
+          }`}
+          role="img"
+          aria-label={
+            isEn
+              ? `ARMKANGHORA interactive ${modeTitle[mode].en} horoscope observatory`
+              : `ผังดวงจักรโหราศาสตร์ไทย ARMKANGHORA (${modeTitle[mode].th})`
+          }
+        >
+          <defs>
+            <radialGradient id="obsBg" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stopColor="#1B2B4B" />
+              <stop offset="55%" stopColor="#111A30" />
+              <stop offset="100%" stopColor="#0A1020" />
+            </radialGradient>
+            <linearGradient id="goldBezel" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#F0D898" />
+              <stop offset="45%" stopColor="#D6B66C" />
+              <stop offset="100%" stopColor="#9A783D" />
+            </linearGradient>
+            <radialGradient id="hubBg" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stopColor="#1D2B48" />
+              <stop offset="100%" stopColor="#0B1120" />
+            </radialGradient>
+            <radialGradient id="sectorGlow" cx="50%" cy="50%" r="60%">
+              <stop offset="0%" stopColor="#D6B66C" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#D6B66C" stopOpacity="0.06" />
+            </radialGradient>
+            <filter id="softGoldGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="2.4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          {/* LAYER 1: Background & Celestial Atmosphere (static outside camera group) */}
+          <g id="layer-1-atmosphere">
+            <rect width={WHEEL_SIZE} height={WHEEL_SIZE} fill="url(#obsBg)" />
+            <circle cx={CX} cy={CY} r={366} fill="none" stroke="#D6B66C" strokeOpacity={0.07} strokeWidth={1} />
+            <circle cx={CX} cy={CY} r={348} fill="none" stroke="#7CC4FA" strokeOpacity={0.08} strokeWidth={0.8} strokeDasharray="2 6" />
+            {BG_STARS.map((st, i) => (
+              <circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#F5F0E6" opacity={st.o} />
+            ))}
+          </g>
+
+          {/* Imperative GSAP Camera Transform Group */}
+          <g ref={cameraGroupRef} id="observatory-camera">
+            {/* Base instrument disc */}
+            <circle cx={CX} cy={CY} r={RADII.outerBezel} fill="#0F172A" stroke="url(#goldBezel)" strokeWidth={4} />
+            <circle cx={CX} cy={CY} r={RADII.degreeOuter} fill="#10182C" stroke="#D6B66C" strokeWidth={1} strokeOpacity={0.75} />
+
+            {/* LAYER 2: Outer Degree Scale (0–360°) */}
+            <g id="layer-2-degree-scale">
+              {Array.from({ length: 180 }, (_, i) => i * 2).map((deg) => {
+                const isSign = deg % 30 === 0;
+                const isTen = deg % 10 === 0;
+                const rIn = isSign ? RADII.degreeInner : isTen ? RADII.degreeInner + 4 : RADII.degreeInner + 9;
+                const p1 = polar(rIn, deg);
+                const p2 = polar(RADII.degreeOuter, deg);
+                return (
+                  <line
+                    key={deg}
+                    x1={p1.x}
+                    y1={p1.y}
+                    x2={p2.x}
+                    y2={p2.y}
+                    stroke={isSign ? "#F0D898" : isTen ? "#D6B66C" : "#B9B5AD"}
+                    strokeWidth={isSign ? 1.5 : isTen ? 0.9 : 0.45}
+                    strokeOpacity={isSign ? 0.95 : isTen ? 0.65 : 0.35}
+                  />
+                );
+              })}
+              {/* 0°, 30°, ..., 330° degree markers around bezel */}
+              {Array.from({ length: 12 }, (_, i) => i * 30).map((deg) => {
+                const pt = polar(RADII.outerBezel + 14, deg);
+                return (
+                  <text
+                    key={`deg-${deg}`}
+                    x={pt.x}
+                    y={pt.y}
+                    fill="#D6B66C"
+                    fontSize={10}
+                    fontWeight={500}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    opacity={0.85}
+                  >
+                    {deg}°
+                  </text>
+                );
+              })}
+              <circle cx={CX} cy={CY} r={RADII.degreeInner} fill="none" stroke="url(#goldBezel)" strokeWidth={1.6} />
+            </g>
+
+            {/* LAYER 3: Zodiac Ring (12 clickable sectors, Thai + English + symbol) */}
+            <g id="layer-3-zodiac-ring">
+              {ZODIAC_SIGNS_META.map((sign) => {
+                const start = sign.index * 30;
+                const end = start + 30;
+                const mid = start + 15;
+                const isSelected = focusedSignIndex === sign.index;
+                const isAscSign = ascSign === sign.index;
+                const rot = tangentialTextRotation(mid);
+                const thPt = polar(RADII.zodiacInner + 28, mid);
+                const enPt = polar(RADII.zodiacInner + 12, mid);
+                const bIn = polar(RADII.hubOuter, start);
+                const bOut = polar(RADII.zodiacOuter, start);
+                return (
+                  <g
+                    key={sign.index}
+                    data-wheel-interactive="true"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${sign.th} ${sign.en}`}
+                    aria-pressed={selection.kind === "zodiac" && selection.signIndex === sign.index}
+                    onClick={() => handleSelect({ kind: "zodiac", signIndex: sign.index })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleSelect({ kind: "zodiac", signIndex: sign.index });
+                      }
+                    }}
+                    className="cursor-pointer outline-none"
+                  >
+                    <path
+                      d={describeSectorPath(RADII.zodiacInner, RADII.zodiacOuter, start, end)}
+                      fill={isSelected ? "url(#sectorGlow)" : isAscSign ? "rgba(214,182,108,0.09)" : "#131E38"}
+                      fillOpacity={isSelected ? 1 : 0.72}
+                      stroke="#D6B66C"
+                      strokeWidth={isSelected ? 1.6 : 0.6}
+                      strokeOpacity={isSelected ? 0.95 : 0.38}
+                    />
+                    <line
+                      x1={bIn.x}
+                      y1={bIn.y}
+                      x2={bOut.x}
+                      y2={bOut.y}
+                      stroke={isAscSign ? "#F0D898" : "#D6B66C"}
+                      strokeWidth={isAscSign ? 1.3 : 0.65}
+                      strokeOpacity={isAscSign ? 0.75 : 0.3}
+                      pointerEvents="none"
+                    />
+                    {/* Optional delicate constellation star-dot accent in selected zodiac */}
+                    {showConstellation && isSelected && (
+                      <g opacity={0.65} pointerEvents="none">
+                        {[-8, -2, 4, 9].map((off, idx) => {
+                          const sp = polar(RADII.zodiacInner + 20 + (idx % 2 === 0 ? 5 : -4), mid + off);
+                          return <circle key={idx} cx={sp.x} cy={sp.y} r={1.6} fill="#FFF5D6" />;
+                        })}
+                      </g>
+                    )}
+                    <text
+                      x={thPt.x}
+                      y={thPt.y}
+                      fill={isSelected || isAscSign ? "#FFF5D6" : "#F5F0E6"}
+                      fontSize={12.5}
+                      fontWeight={600}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      transform={`rotate(${rot} ${thPt.x} ${thPt.y})`}
+                      pointerEvents="none"
+                    >
+                      {sign.th}
+                    </text>
+                    <text
+                      x={enPt.x}
+                      y={enPt.y}
+                      fill={isSelected ? "#F0D898" : "#B9B5AD"}
+                      fontSize={7.8}
+                      letterSpacing={0.8}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      transform={`rotate(${rot} ${enPt.x} ${enPt.y})`}
+                      pointerEvents="none"
+                    >
+                      {sign.en.toUpperCase()}
+                    </text>
+                  </g>
+                );
+              })}
+              <circle cx={CX} cy={CY} r={RADII.zodiacInner} fill="none" stroke="url(#goldBezel)" strokeWidth={1.3} />
+            </g>
+
+            {/* LAYER 4: 27 Nakshatra & Adaptive 108-Pada Ring */}
+            <g id="layer-4-nakshatra-ring">
+              <circle cx={CX} cy={CY} r={RADII.nakshatraInner} fill="none" stroke="#D6B66C" strokeWidth={0.8} strokeOpacity={0.55} />
+              <circle cx={CX} cy={CY} r={RADII.padaInner} fill="none" stroke="#D6B66C" strokeWidth={1.0} strokeOpacity={0.65} />
+              {NAKSHATRAS.map((nak) => {
+                const startLon = (nak.index * 360) / 27;
+                const midLon = ((nak.index + 0.5) * 360) / 27;
+                const p1 = polar(RADII.padaInner, startLon);
+                const p2 = polar(RADII.nakshatraOuter, startLon);
+                const rot = tangentialTextRotation(midLon);
+                const numPt = polar(RADII.nakshatraInner + 28, midLon);
+                const namePt = polar(RADII.nakshatraInner + 15, midLon);
+                const roekPt = polar(RADII.nakshatraInner + 6, midLon);
+                return (
+                  <g key={nak.index}>
+                    <line
+                      x1={p1.x}
+                      y1={p1.y}
+                      x2={p2.x}
+                      y2={p2.y}
+                      stroke="#D6B66C"
+                      strokeWidth={0.55}
+                      strokeOpacity={0.45}
+                    />
+                    <text
+                      x={numPt.x}
+                      y={numPt.y}
+                      fill="#D6B66C"
+                      fontSize={6.8}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      transform={`rotate(${rot} ${numPt.x} ${numPt.y})`}
+                      opacity={0.8}
+                    >
+                      {nak.index + 1}
+                    </text>
+                    <text
+                      x={namePt.x}
+                      y={namePt.y}
+                      fill="#E5DCC5"
+                      fontSize={detailLevel === "close" ? 7.8 : 7.0}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      transform={`rotate(${rot} ${namePt.x} ${namePt.y})`}
+                      opacity={0.9}
+                    >
+                      {nak.th}
+                    </text>
+                    {/* Adaptive: show ฤกษ์ name only at medium/close zoom to prevent clutter */}
+                    {detailLevel !== "overview" && (
+                      <text
+                        x={roekPt.x}
+                        y={roekPt.y}
+                        fill="#7CC4FA"
+                        fontSize={5.4}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        transform={`rotate(${rot} ${roekPt.x} ${roekPt.y})`}
+                        opacity={0.85}
+                      >
+                        {nak.roek_th}
+                      </text>
+                    )}
+                    {/* 4 Pada subdivisions (adaptive visibility) */}
+                    {showPadaLines &&
+                      [1, 2, 3, 4].map((pada) => {
+                        const pLon = startLon + ((pada - 1) * (360 / 108));
+                        const pmLon = pLon + 360 / 216;
+                        const a = polar(RADII.padaInner, pLon);
+                        const b = polar(RADII.nakshatraInner, pLon);
+                        const mp = polar((RADII.padaInner + RADII.nakshatraInner) / 2, pmLon);
+                        return (
+                          <g key={pada}>
+                            {pada > 1 && (
+                              <line
+                                x1={a.x}
+                                y1={a.y}
+                                x2={b.x}
+                                y2={b.y}
+                                stroke="#B9B5AD"
+                                strokeWidth={0.35}
+                                strokeOpacity={0.45}
+                              />
+                            )}
+                            {showPadaNumbers && (
+                              <text
+                                x={mp.x}
+                                y={mp.y}
+                                fill="#D6B66C"
+                                fontSize={5.5}
+                                textAnchor="middle"
+                                dominantBaseline="middle"
+                                transform={`rotate(${tangentialTextRotation(pmLon)} ${mp.x} ${mp.y})`}
+                              >
+                                {pada}
+                              </text>
+                            )}
+                          </g>
+                        );
+                      })}
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* LAYER 5: 12-House Ring (clickable ตนุ–วินาศ) */}
+            <g id="layer-5-house-ring">
+              <circle cx={CX} cy={CY} r={RADII.houseInner} fill="#0D1629" stroke="url(#goldBezel)" strokeWidth={1.3} />
+              {ZODIAC_SIGNS_META.map((sign) => {
+                const start = sign.index * 30;
+                const end = start + 30;
+                const mid = start + 15;
+                const houseNum = ascSign !== null ? ((sign.index - ascSign + 12) % 12) + 1 : sign.index + 1;
+                const hMeta = HOUSES_META[houseNum - 1];
+                const isSelected = selection.kind === "house" && selection.houseNumber === houseNum;
+                const pt = polar((RADII.houseOuter + RADII.houseInner) / 2, mid);
+                const rot = tangentialTextRotation(mid);
+                return (
+                  <g
+                    key={`house-${sign.index}`}
+                    data-wheel-interactive="true"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${hMeta.th} ${hMeta.en}`}
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelect({ kind: "house", houseNumber: houseNum })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleSelect({ kind: "house", houseNumber: houseNum });
+                      }
+                    }}
+                    className="cursor-pointer outline-none"
+                  >
+                    <path
+                      d={describeSectorPath(RADII.houseInner, RADII.houseOuter, start, end)}
+                      fill={isSelected ? "rgba(214,182,108,0.22)" : "#15223C"}
+                      fillOpacity={isSelected ? 1 : 0.78}
+                      stroke="#D6B66C"
+                      strokeWidth={isSelected ? 1.4 : 0.5}
+                      strokeOpacity={isSelected ? 0.95 : 0.45}
+                    />
+                    <text
+                      x={pt.x}
+                      y={pt.y}
+                      fill={isSelected ? "#FFF5D6" : ascSign !== null ? "#D6C8A4" : "#7B879E"}
+                      fontSize={9.5}
+                      fontWeight={isSelected ? 700 : 500}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      transform={`rotate(${rot} ${pt.x} ${pt.y})`}
+                      pointerEvents="none"
+                    >
+                      {hMeta.th}
+                    </text>
+                  </g>
+                );
+              })}
+              {/* Optional Bhava cusp dashed lines */}
+              {mode === "bhava" &&
+                natal.houses.map((h) => {
+                  const p1 = polar(RADII.hubOuter, h.cusp_longitude);
+                  const p2 = polar(RADII.houseInner, h.cusp_longitude);
+                  return (
+                    <line
+                      key={`bhava-${h.house_number}`}
+                      x1={p1.x}
+                      y1={p1.y}
+                      x2={p2.x}
+                      y2={p2.y}
+                      stroke="#7EE0E0"
+                      strokeWidth={0.9}
+                      strokeDasharray="3 3"
+                      strokeOpacity={0.65}
+                    />
+                  );
+                })}
+            </g>
+
+            {/* LAYER 7: Aspect Connections (drawn underneath planetary medallions) */}
+            {showAspects && (mode === "rasi" || mode === "bhava") && (
+              <g id="layer-7-aspects">
+                <circle cx={CX} cy={CY} r={RADII.aspectRing} fill="none" stroke="#D6B66C" strokeOpacity={0.18} strokeWidth={0.7} />
+                {aspects.map((a, idx) => {
+                  const ma = natalMarkers.find((m) => m.id === a.planet_a);
+                  const mb = natalMarkers.find((m) => m.id === a.planet_b);
+                  if (!ma || !mb) return null;
+                  const pa = polar(RADII.aspectRing, ma.lon);
+                  const pb = polar(RADII.aspectRing, mb.lon);
+                  const isHighlighted =
+                    focusedPlanetCode === null ||
+                    a.planet_a === focusedPlanetCode ||
+                    a.planet_b === focusedPlanetCode;
+                  return (
+                    <line
+                      key={idx}
+                      x1={pa.x}
+                      y1={pa.y}
+                      x2={pb.x}
+                      y2={pb.y}
+                      stroke={ASPECT_COLORS[a.type]}
+                      strokeWidth={focusedPlanetCode && isHighlighted ? 1.5 : 0.75}
+                      strokeOpacity={
+                        focusedPlanetCode
+                          ? isHighlighted
+                            ? 0.9
+                            : 0.1
+                          : Math.max(0.22, 0.55 - a.orb * 0.04)
+                      }
+                    />
+                  );
+                })}
+              </g>
+            )}
+
+            {/* LAYER 6: Planetary Positions (Natal + Transit medallions) */}
+            <g id="layer-6-planets">
+              {/* Transit outer markers */}
+              {transitMarkers.map((tm) => {
+                const pt = polar(RADII.transitOrbit, tm.displayLon);
+                return (
+                  <g key={`tr-${tm.id}`} pointerEvents="none">
+                    <circle cx={pt.x} cy={pt.y} r={8.5} fill="#0F1C34" stroke="#7CC4FA" strokeWidth={1.1} />
+                    <text
+                      x={pt.x}
+                      y={pt.y + 0.5}
+                      fill="#7CC4FA"
+                      fontSize={9}
+                      fontWeight={600}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                    >
+                      {tm.planet.thai_numeral}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Natal clickable medallions */}
+              {natalMarkers.map((nm) => {
+                const p = nm.planet;
+                const meta = PLANETS_META[p.code];
+                const isSelected = focusedPlanetCode === p.code;
+                const pt = polar(RADII.natalOrbit, nm.displayLon);
+                const exactPt = polar(RADII.houseInner, nm.lon);
+                const degPt = polar(RADII.natalOrbit + 19, nm.displayLon);
+                return (
+                  <g
+                    key={`nt-${p.code}`}
+                    data-wheel-interactive="true"
+                    data-planet-code={p.code}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${p.name_th} ${p.name_en} ${p.dms.short}`}
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelect({ kind: "planet", code: p.code })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleSelect({ kind: "planet", code: p.code });
+                      }
+                    }}
+                    className="cursor-pointer outline-none"
+                  >
+                    {/* True longitude tick pointer on house ring */}
+                    <line
+                      x1={exactPt.x}
+                      y1={exactPt.y}
+                      x2={pt.x}
+                      y2={pt.y}
+                      stroke={meta.color}
+                      strokeWidth={isSelected ? 1.4 : 0.7}
+                      strokeOpacity={isSelected ? 0.95 : 0.45}
+                    />
+                    <circle cx={exactPt.x} cy={exactPt.y} r={2} fill={meta.color} />
+                    {/* Medallion */}
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={isSelected ? 14 : 11.5}
+                      fill={isSelected ? meta.color : "#142038"}
+                      stroke={meta.color}
+                      strokeWidth={isSelected ? 2 : 1.3}
+                      filter={isSelected ? "url(#softGoldGlow)" : undefined}
+                    />
+                    <text
+                      x={pt.x}
+                      y={pt.y + 0.5}
+                      fill={isSelected ? "#0B1120" : "#FFF8E7"}
+                      fontSize={isSelected ? 13 : 11.5}
+                      fontWeight={700}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                    >
+                      {p.thai_numeral}
+                    </text>
+                    {p.is_retrograde && (
+                      <circle cx={pt.x + 9} cy={pt.y - 9} r={4.2} fill="#D97706" stroke="#0B1120" strokeWidth={0.8} />
+                    )}
+                    {/* Adaptive degree annotation at medium/close zoom or when selected */}
+                    {(detailLevel !== "overview" || isSelected) && (
+                      <text
+                        x={degPt.x}
+                        y={degPt.y}
+                        fill="#FFF5D6"
+                        fontSize={detailLevel === "close" ? 7.2 : 6.4}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        opacity={0.95}
+                      >
+                        {p.dms.short}
+                        {p.is_retrograde ? "พ" : ""}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* LAYER 8: Ascendant Indicator (ลั) + Luxury Central Astrolabe Hub */}
+            <g id="layer-8-ascendant-hub">
+              {asc && ascEffectiveLon !== null && (
+                <g
+                  data-wheel-interactive="true"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={isEn ? "Ascendant" : "ลัคนา"}
+                  aria-pressed={selection.kind === "ascendant"}
+                  onClick={() => handleSelect({ kind: "ascendant" })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleSelect({ kind: "ascendant" });
+                    }
+                  }}
+                  className="cursor-pointer outline-none"
+                >
+                  {(() => {
+                    const pIn = polar(RADII.hubOuter, ascEffectiveLon);
+                    const pOut = polar(RADII.houseInner, ascEffectiveLon);
+                    const badge = polar(RADII.natalOrbit - 26, ascEffectiveLon);
+                    return (
+                      <>
+                        <line
+                          x1={pIn.x}
+                          y1={pIn.y}
+                          x2={pOut.x}
+                          y2={pOut.y}
+                          stroke="#F0D898"
+                          strokeWidth={1.8}
+                          strokeOpacity={0.9}
+                          filter="url(#softGoldGlow)"
+                        />
+                        <circle
+                          cx={badge.x}
+                          cy={badge.y}
+                          r={12}
+                          fill="url(#goldBezel)"
+                          stroke="#FFF5D6"
+                          strokeWidth={1.4}
+                        />
+                        <text
+                          x={badge.x}
+                          y={badge.y + 0.5}
+                          fill="#0B1120"
+                          fontSize={11}
+                          fontWeight={800}
+                          textAnchor="middle"
+                          dominantBaseline="middle"
+                        >
+                          ลั
+                        </text>
+                      </>
+                    );
+                  })()}
+                </g>
+              )}
+
+              {/* Subtle animated gear ring around central hub (CSS slow spin, respects reduced motion) */}
+              <g className="origin-center motion-safe:animate-[spin_90s_linear_infinite]" style={{ transformOrigin: `${CX}px ${CY}px` }}>
+                <circle cx={CX} cy={CY} r={RADII.hubOuter + 4} fill="none" stroke="#D6B66C" strokeWidth={1.4} strokeDasharray="3 5" strokeOpacity={0.65} />
+              </g>
+              <circle cx={CX} cy={CY} r={RADII.hubOuter} fill="url(#hubBg)" stroke="url(#goldBezel)" strokeWidth={3} />
+              <circle cx={CX} cy={CY} r={RADII.hubInner} fill="none" stroke="#D6B66C" strokeWidth={1} strokeOpacity={0.55} />
+              <text x={CX} y={CY - 20} fill="#D6B66C" fontSize={10} fontWeight={600} letterSpacing={1} textAnchor="middle">
+                {isEn ? modeTitle[mode].en : modeTitle[mode].th}
+              </text>
+              <text x={CX} y={CY + 4} fill="#FFF8E7" fontSize={20} fontWeight={700} textAnchor="middle">
+                {asc ? asc.dms.short : "—"}
+              </text>
+              <text x={CX} y={CY + 24} fill="#C9B990" fontSize={9.5} textAnchor="middle">
+                {asc
+                  ? isEn
+                    ? ZODIAC_SIGNS_META[asc.sign_index].en
+                    : `ลัคนา${ZODIAC_SIGNS_META[asc.sign_index].th}`
+                  : isEn
+                    ? "No Ascendant"
+                    : "ไม่ระบุเวลา"}
+              </text>
+            </g>
+
+            {/* LAYER 9: Interactive Selection & Focus Overlay (full radial wedge highlight) */}
+            <g id="layer-9-focus-overlay" pointerEvents="none">
+              {focusedSignIndex !== null && (
+                <path
+                  d={describeSectorPath(
+                    RADII.hubOuter,
+                    RADII.zodiacOuter,
+                    focusedSignIndex * 30,
+                    focusedSignIndex * 30 + 30
+                  )}
+                  fill="none"
+                  stroke="#F5D98E"
+                  strokeWidth={2.2}
+                  filter="url(#softGoldGlow)"
+                />
+              )}
+            </g>
+          </g>
+        </svg>
+
+        {/* Subtle Bottom Legend Overlay */}
+        <div className="pointer-events-none absolute inset-x-3 bottom-2.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted/85">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>● {isEn ? "Natal" : "ดาวกำเนิด"}</span>
+            {transit && showTransit && <span className="text-[#7CC4FA]">● {isEn ? "Transit" : "ดาวจร"}</span>}
+            <span className="text-amber-300">● {isEn ? "Retrograde (พ)" : "พักร์ (พ)"}</span>
+          </div>
+          <span className="hidden sm:inline">
+            {isEn ? "Scroll to zoom · Drag to pan · Click to focus" : "เลื่อนเมาส์เพื่อซูม · ลากเพื่อเลื่อน · คลิกเพื่อโฟกัส"}
+          </span>
+        </div>
       </div>
+
+      {/* Right: Fixed Contextual Telemetry & Inspector Panel (0px layout shift) */}
+      <aside
+        data-testid="wheel-inspector-panel"
+        className="flex min-h-[380px] flex-col justify-between rounded-2xl border border-gold/25 bg-[#121C33]/85 p-4 backdrop-blur-md lg:col-span-4 lg:p-5"
+      >
+        <WheelInspectorPanel
+          natal={natal}
+          aspects={aspects}
+          selection={selection}
+          onSelect={handleSelect}
+          onReset={handleReset}
+          locale={locale}
+        />
+        <div className="mt-4 flex items-center justify-between border-t border-gold/15 pt-3">
+          <button
+            type="button"
+            onClick={() => setShowConstellation((v) => !v)}
+            className="text-[11px] text-muted hover:text-gold"
+          >
+            {showConstellation
+              ? isEn
+                ? "✦ Constellation marker: ON"
+                : "✦ จุดดาวกลุ่มราศี: เปิด"
+              : isEn
+                ? "✦ Constellation marker: OFF"
+                : "✦ จุดดาวกลุ่มราศี: ปิด"}
+          </button>
+          {zoomPercent > 102 && (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-1 text-[11px] text-gold hover:underline"
+            >
+              <RotateCcw className="h-3 w-3" />
+              {isEn ? "Reset" : "รีเซ็ต"}
+            </button>
+          )}
+        </div>
+      </aside>
     </div>
   );
 }

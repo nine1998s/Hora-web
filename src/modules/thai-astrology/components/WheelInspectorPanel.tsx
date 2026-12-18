@@ -75,7 +75,7 @@ export function WheelInspectorPanel({
               <span className="text-muted">—</span>
             )}
           </div>
-          <div className="max-h-[260px] space-y-1 overflow-y-auto pr-1">
+          <div className="max-h-[300px] space-y-1 overflow-y-auto pr-1 [scrollbar-color:rgba(214,182,108,0.45)_transparent] [scrollbar-width:thin]">
             {natal.planets.map((p) => (
               <button
                 key={p.code}
@@ -214,7 +214,7 @@ export function WheelInspectorPanel({
     const houseNum = ascSign !== null ? ((z.index - ascSign + 12) % 12) + 1 : null;
     return (
       <div className="space-y-4">
-        {header(`${z.symbol} ${z.th} — ${z.en}`, isEn ? "ZODIAC SECTOR" : "โฟกัสราศี")}
+        {header(`${z.symbol}\uFE0E ${z.th} — ${z.en}`, isEn ? "ZODIAC SECTOR" : "โฟกัสราศี")}
         <dl className="grid grid-cols-2 gap-2 text-xs">
           <div className="rounded-xl bg-navy/60 p-2.5">
             <dt className="text-[10px] text-muted">{isEn ? "Span" : "ช่วงองศา"}</dt>

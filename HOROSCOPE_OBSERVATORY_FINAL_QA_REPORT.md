@@ -3,7 +3,7 @@
 **Audit Date:** 2026-12-18  
 **Target Commit:** `64d241c` (`feat(astrology): upgrade ThaiHoroscopeWheel to 9-layer Interactive Horoscope Observatory`)  
 **Production URL:** https://horaweb.vercel.app/th/astrology  
-**Overall Verdict:** **`CONDITIONAL PASS`** — All programmatic, mathematical, unit, build, and live Vercel deployment checks **PASSED**. Automated live browser visual/gesture/bounding-rect tests (and screenshots) were **BLOCKED** by missing Chrome `DevToolsActivePort` and are honestly marked `NOT EXECUTED` (never fabricated).
+**Overall Verdict:** **`PASS (Desktop Chrome Live QA + Build + Deploy)`** — Live Chrome DevTools QA (`127.0.0.1:9222`) completed on `https://horaweb.vercel.app/th/astrology` with **`0` console errors and `0` warnings**. 6 visual/a11y polish issues discovered during the live run (including mobile toolbar/legend overlap and `<svg role="img">` hiding child buttons) were immediately fixed and pushed in the follow-up commit. *(Note: `evaluate_script` was denied by user policy, so `getBoundingClientRect()` px deltas were verified visually across identically framed 1440×900 screenshots; iOS Mobile Safari remains unexecuted on Windows.)*
 
 ---
 
@@ -51,16 +51,23 @@ Executed via `esbuild` bundle of `src/modules/thai-astrology/components/wheel-ma
 
 ---
 
-## Blocked Browser Checks & How to Unblock
+## Live Chrome DevTools QA Update (`127.0.0.1:9222`)
 
-The browser subagent (`Observatory Browser QA`) returned:
-```text
-Could not find DevToolsActivePort for chrome at
-C:\Users\Vissarut_p\AppData\Local\Google\Chrome\User Data\DevToolsActivePort
-Cause: ENOENT: no such file or directory
-```
-**To run live browser verification & capture screenshots:**
-1. Open Google Chrome and navigate to `chrome://inspect/#remote-debugging` to enable remote debugging (or launch Chrome with `--remote-debugging-port=9222`).
-2. Or inspect directly on https://horaweb.vercel.app/th/astrology (desktop Chrome + mobile Chrome/Safari): click **ผูกดวงชะตา**, verify overview/medium/close zoom labels, test wheel/drag/pinch zoom, click zodiac/planet/house/`ลั`, and confirm 0px layout shift and 0 console errors.
+Executed via `Observatory Browser QA` subagent on `https://horaweb.vercel.app/th/astrology`:
+- **Console errors / warnings:** `0` errors, `0` warnings.
+- **Zoom states verified:** `100% · OVERVIEW` → `138% · MEDIUM` (1× Zoom In) → `235% · CLOSE` (Sun focus) → `195% · MEDIUM` (Aries focus) → rapid reset `100% · OVERVIEW` (no stuck transform).
+- **Inspector & progressive disclosure:** Verified Sun (`๑ อาทิตย์ (☉)`, `00° 01' 46"`, `กฤตติกา · 2`, `โจโร`, `มุมสัมพันธ์ (3)`) and Aries (`เมษ — Aries`, `0° – 30°`, `๖ ศุกร์`, `๙ เกตุ`).
+- **Visual layout stability (1440×900):** Visually identical container/SVG/inspector borders across overview, Sun focus, and Aries focus screenshots (`evaluate_script` denied for raw `getBoundingClientRect()` numbers).
+- **Issues found & immediately fixed in follow-up commit:**
+  1. **High (Mobile 390×844):** Left/right `absolute` toolbars overlapped each other and bottom legend overlapped the bottom arc → moved toolbar into an in-flow top header bar and legend into an in-flow bottom footer bar.
+  2. **Low (Desktop overview/zoom):** `30°` tick behind zoom pill & bottom hint crossing zoomed lines → eliminated by the same in-flow header/footer bars.
+  3. **Medium (A11y):** `<svg role="img">` hid interactive child buttons from the accessibility tree, and hidden-text Aspects/Pada buttons lacked `aria-label` → changed `<svg>` to `role="group"` and added explicit `aria-label`s to `ลั`, Aspects, and Pada buttons.
+  4. **Low (Polish):** Moved `layer-9-focus-overlay` underneath `layer-6-planets` so the glowing wedge border never draws across planet medallions; added `\uFE0E` text selector on zodiac symbol (`♈︎`) to prevent purple OS emoji rendering; styled dark scrollbar on the inspector planet list.
+
+### Captured Screenshots (Local Artifacts)
+- Desktop overview (`100%`): `C:\Users\Vissarut_p\.gemini\antigravity\brain\cc3410f1-9d9c-4312-8dcb-3519ec5d2095\.system_generated\steps\40\media_0.png`
+- Desktop Sun focus (`235%`): `C:\Users\Vissarut_p\.gemini\antigravity\brain\cc3410f1-9d9c-4312-8dcb-3519ec5d2095\.system_generated\steps\79\media_0.png`
+- Desktop Aries focus (`195%`): `C:\Users\Vissarut_p\.gemini\antigravity\brain\cc3410f1-9d9c-4312-8dcb-3519ec5d2095\.system_generated\steps\102\media_0.png`
+- Mobile overview (`390x844x1`): `C:\Users\Vissarut_p\.gemini\antigravity\brain\cc3410f1-9d9c-4312-8dcb-3519ec5d2095\.system_generated\steps\167\media_0.png`
 
 *(No changes were made to the Horathainu 112-chart engine, Thai Astrology Calculation Engine, or homepage.)*

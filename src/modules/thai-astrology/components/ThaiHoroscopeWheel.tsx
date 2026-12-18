@@ -197,95 +197,99 @@ export function ThaiHoroscopeWheel({
       data-testid="horoscope-observatory"
       className="grid gap-5 rounded-3xl border border-gold/30 bg-[#0D1528]/90 p-3 shadow-2xl sm:p-5 lg:grid-cols-12"
     >
-      {/* Left/Center: Interactive 9-Layer SVG Observatory Stage (fixed aspect, 0px layout shift) */}
-      <div className="relative overflow-hidden rounded-2xl border border-gold/20 bg-navy lg:col-span-8">
-        {/* Persistent Top-Left Zoom & Fit Controls */}
-        <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={zoomIn}
-            aria-label={isEn ? "Zoom in" : "ซูมเข้า"}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gold/35 bg-navy/85 text-gold backdrop-blur-md transition-colors hover:bg-gold hover:text-navy"
-          >
-            <ZoomIn className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={zoomOut}
-            aria-label={isEn ? "Zoom out" : "ซูมออก"}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gold/35 bg-navy/85 text-gold backdrop-blur-md transition-colors hover:bg-gold hover:text-navy"
-          >
-            <ZoomOut className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleReset}
-            aria-label={isEn ? "Reset view" : "รีเซ็ตมุมมอง"}
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-gold/35 bg-navy/85 px-2.5 text-[11px] font-medium text-cream backdrop-blur-md transition-colors hover:border-gold hover:text-gold"
-          >
-            <Maximize2 className="h-3 w-3" />
-            <span className="hidden sm:inline">{isEn ? "Fit" : "พอดีจอ"}</span>
-          </button>
-          <span
-            data-testid="wheel-zoom-readout"
-            className="rounded-full border border-gold/20 bg-navy/75 px-2.5 py-1 font-mono text-[10px] text-gold/90"
-          >
-            {zoomPercent}% · {detailLevel.toUpperCase()}
-          </span>
-        </div>
-
-        {/* Persistent Top-Right Layer Toggles */}
-        <div className="absolute top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5">
-          {asc && (
+      {/* Left/Center: Interactive 9-Layer SVG Observatory Stage (0px overlap, 0px layout shift) */}
+      <div className="flex flex-col overflow-hidden rounded-2xl border border-gold/20 bg-navy lg:col-span-8">
+        {/* Top Observatory Toolbar (in-flow header above SVG — never overlaps wheel on mobile or desktop) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold/15 bg-[#0D1528]/95 px-2.5 py-2 sm:px-3">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => handleSelect({ kind: "ascendant" })}
-              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] backdrop-blur-md transition-colors ${
-                selection.kind === "ascendant"
-                  ? "border-gold bg-gold text-navy font-semibold"
-                  : "border-gold/30 bg-navy/85 text-gold hover:border-gold"
+              onClick={zoomIn}
+              aria-label={isEn ? "Zoom in" : "ซูมเข้า"}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gold/35 bg-navy text-gold transition-colors hover:bg-gold hover:text-navy"
+            >
+              <ZoomIn className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={zoomOut}
+              aria-label={isEn ? "Zoom out" : "ซูมออก"}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gold/35 bg-navy text-gold transition-colors hover:bg-gold hover:text-navy"
+            >
+              <ZoomOut className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              aria-label={isEn ? "Reset view" : "รีเซ็ตมุมมอง"}
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-gold/35 bg-navy px-2.5 text-[11px] font-medium text-cream transition-colors hover:border-gold hover:text-gold"
+            >
+              <Maximize2 className="h-3 w-3" />
+              <span className="hidden sm:inline">{isEn ? "Fit" : "พอดีจอ"}</span>
+            </button>
+            <span
+              data-testid="wheel-zoom-readout"
+              className="rounded-full border border-gold/20 bg-navy/80 px-2 py-1 font-mono text-[10px] text-gold/90"
+            >
+              {zoomPercent}% · {detailLevel.toUpperCase()}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {asc && (
+              <button
+                type="button"
+                onClick={() => handleSelect({ kind: "ascendant" })}
+                aria-label={isEn ? "Focus ascendant" : "โฟกัสลัคนา"}
+                className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] transition-colors ${
+                  selection.kind === "ascendant"
+                    ? "border-gold bg-gold font-semibold text-navy"
+                    : "border-gold/30 bg-navy text-gold hover:border-gold"
+                }`}
+              >
+                <Compass className="h-3 w-3" />
+                ลั
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowAspects((v) => !v)}
+              aria-label={isEn ? "Toggle planetary aspects" : "เปิด/ปิดเส้นมุมสัมพันธ์ดาว"}
+              aria-pressed={showAspects}
+              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] transition-colors ${
+                showAspects
+                  ? "border-[#7CC4FA]/60 bg-[#7CC4FA]/15 text-[#7CC4FA]"
+                  : "border-gold/20 bg-navy text-muted"
               }`}
             >
-              <Compass className="h-3 w-3" />
-              ลั
+              <GitBranch className="h-3 w-3" />
+              <span className="hidden sm:inline">{isEn ? "Aspects" : "มุมดาว"}</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowAspects((v) => !v)}
-            aria-pressed={showAspects}
-            className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] backdrop-blur-md transition-colors ${
-              showAspects
-                ? "border-[#7CC4FA]/60 bg-[#7CC4FA]/15 text-[#7CC4FA]"
-                : "border-gold/20 bg-navy/80 text-muted"
-            }`}
-          >
-            <GitBranch className="h-3 w-3" />
-            <span className="hidden sm:inline">{isEn ? "Aspects" : "มุมดาว"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowNakshatraPadas((v) => !v)}
-            aria-pressed={showNakshatraPadas}
-            className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] backdrop-blur-md transition-colors ${
-              showNakshatraPadas
-                ? "border-gold/50 bg-gold/15 text-gold"
-                : "border-gold/20 bg-navy/80 text-muted"
-            }`}
-          >
-            <Sparkles className="h-3 w-3" />
-            <span className="hidden sm:inline">{isEn ? "Pada" : "บาทฤกษ์"}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowNakshatraPadas((v) => !v)}
+              aria-label={isEn ? "Toggle nakshatra pada divisions" : "เปิด/ปิดเส้นแบ่งบาทฤกษ์"}
+              aria-pressed={showNakshatraPadas}
+              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] transition-colors ${
+                showNakshatraPadas
+                  ? "border-gold/50 bg-gold/15 text-gold"
+                  : "border-gold/20 bg-navy text-muted"
+              }`}
+            >
+              <Sparkles className="h-3 w-3" />
+              <span className="hidden sm:inline">{isEn ? "Pada" : "บาทฤกษ์"}</span>
+            </button>
+          </div>
         </div>
 
-        {/* Main 9-Layer SVG Canvas */}
+        {/* Main 9-Layer SVG Canvas (role="group" exposes interactive child buttons to accessibility tree) */}
         <svg
           ref={svgRef}
           viewBox={`0 0 ${WHEEL_SIZE} ${WHEEL_SIZE}`}
           className={`block aspect-square h-auto w-full touch-none select-none ${
             isDragging ? "cursor-grabbing" : zoomPercent > 102 ? "cursor-grab" : "cursor-default"
           }`}
-          role="img"
+          role="group"
           aria-label={
             isEn
               ? `ARMKANGHORA interactive ${modeTitle[mode].en} horoscope observatory`
@@ -683,6 +687,24 @@ export function ThaiHoroscopeWheel({
               </g>
             )}
 
+            {/* LAYER 9: Interactive Selection & Focus Overlay (drawn underneath planet medallions) */}
+            <g id="layer-9-focus-overlay" pointerEvents="none">
+              {focusedSignIndex !== null && (
+                <path
+                  d={describeSectorPath(
+                    RADII.hubOuter,
+                    RADII.zodiacOuter,
+                    focusedSignIndex * 30,
+                    focusedSignIndex * 30 + 30
+                  )}
+                  fill="rgba(214,182,108,0.05)"
+                  stroke="#F5D98E"
+                  strokeWidth={2}
+                  filter="url(#softGoldGlow)"
+                />
+              )}
+            </g>
+
             {/* LAYER 6: Planetary Positions (Natal + Transit medallions) */}
             <g id="layer-6-planets">
               {/* Transit outer markers */}
@@ -869,28 +891,11 @@ export function ThaiHoroscopeWheel({
               </text>
             </g>
 
-            {/* LAYER 9: Interactive Selection & Focus Overlay (full radial wedge highlight) */}
-            <g id="layer-9-focus-overlay" pointerEvents="none">
-              {focusedSignIndex !== null && (
-                <path
-                  d={describeSectorPath(
-                    RADII.hubOuter,
-                    RADII.zodiacOuter,
-                    focusedSignIndex * 30,
-                    focusedSignIndex * 30 + 30
-                  )}
-                  fill="none"
-                  stroke="#F5D98E"
-                  strokeWidth={2.2}
-                  filter="url(#softGoldGlow)"
-                />
-              )}
-            </g>
           </g>
         </svg>
 
-        {/* Subtle Bottom Legend Overlay */}
-        <div className="pointer-events-none absolute inset-x-3 bottom-2.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted/85">
+        {/* Bottom Legend Footer Bar (in-flow below SVG — never crosses wheel arc or zoomed lines) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gold/15 bg-[#0D1528]/95 px-3 py-2 text-[10px] text-muted">
           <div className="flex flex-wrap items-center gap-3">
             <span>● {isEn ? "Natal" : "ดาวกำเนิด"}</span>
             {transit && showTransit && <span className="text-[#7CC4FA]">● {isEn ? "Transit" : "ดาวจร"}</span>}

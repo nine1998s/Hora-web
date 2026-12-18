@@ -1,0 +1,23 @@
+{
+  "description": "Per-method angular tolerances (in degrees) for comparing ARMKANGHORA against independently captured MyHora reference outputs.",
+  "methods": {
+    "nirayana": {
+      "sun_deg": 0.05,
+      "moon_deg": 0.1,
+      "inner_planets_deg": 0.08,
+      "outer_planets_deg": 0.1,
+      "nodes_deg": 0.15,
+      "ascendant_deg": 0.25,
+      "ayanamsa_deg": 0.05
+    },
+    "suriyayatra": {
+      "sun_deg": 0.5,
+      "moon_deg": 1.0,
+      "inner_planets_deg": 2.0,
+      "outer_planets_deg": 2.0,
+      "nodes_deg": 1.0,
+      "ascendant_deg": 1.0,
+      "ayanamsa_deg": 0.5
+    }
+  }
+}

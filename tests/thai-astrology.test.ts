@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import {
+  calculateThaiAstrology,
+  computeAstronomicalAscendantTropical,
+  computeAyanamsaDeg,
+  computeTaksa,
+  computeVimshottariDasha,
+  daysInMonth,
+  getDasamsaSign,
+  getDrekkanaSign,
+  getNavamsaSign,
+  isLeapYear,
+  normalizeAngle360,
+  normalizeAngleDiff,
+  resolveDateTime,
+  toBuddhistYear,
+  toGregorianYear,
+} from "@/modules/thai-astrology";
+
+describe("ARMKANGHORA Thai Astrology Engine", () => {
+  it("converts BE/CE years and validates leap years accurately", () => {
+    expect(toGregorianYear(2538, "BE")).toBe(1995);
+    expect(toBuddhistYear(2026)).toBe(2569);
+    expect(isLeapYear(2000)).toBe(true);
+    expect(isLeapYear(1900)).toBe(false);
+    expect(isLeapYear(2024)).toBe(true);
+    expect(daysInMonth(2024, 2)).toBe(29);
+    expect(daysInMonth(2023, 2)).toBe(28);
+  });
+
+  it("handles historical IANA timezones and DST without assuming Bangkok", () => {
+    const bkk = resolveDateTime({
+      calendar_era: "CE", year: 2020, month: 6, day: 15, hour: 12, minute: 0, second: 0,
+      iana_timezone: "Asia/Bangkok", wednesday_night_rahu: true,
+    });
+    expect(bkk.utc_offset_minutes).toBe(420);
+    expect(bkk.is_dst).toBe(false);
+    expect(bkk.utc_iso).toBe("2020-06-15T05:00:00.000Z");
+
+    const nycSummer = resolveDateTime({
+      calendar_era: "CE", year: 2020, month: 7, day: 15, hour: 12, minute: 0, second: 0,
+      iana_timezone: "America/New_York", wednesday_night_rahu: true,
+    });
+    expect(nycSummer.utc_offset_minutes).toBe(-240); // EDT
+    expect(nycSummer.is_dst).toBe(true);
+
+    const nycWinter = resolveDateTime({
+      calendar_era: "CE", year: 2020, month: 1, day: 15, hour: 12, minute: 0, second: 0,
+      iana_timezone: "America/New_York", wednesday_night_rahu: true,
+    });
+    expect(nycWinter.utc_offset_minutes).toBe(-300); // EST
+    expect(nycWinter.is_dst).toBe(false);
+
+    const lonSummer = resolveDateTime({
+      calendar_era: "CE", year: 1995, month: 7, day: 10, hour: 15, minute: 20, second: 0,
+      iana_timezone: "Europe/London", wednesday_night_rahu: true,
+    });
+    expect(lonSummer.utc_offset_minutes).toBe(60); // BST
+    expect(lonSummer.is_dst).toBe(true);
+  });
+
+  it("enforces Thai 06:00:01 astrological day boundary and Wednesday-night Rahu", () => {
+    const wedNight = resolveDateTime({
+      calendar_era: "CE", year: 2026, month: 12, day: 16, hour: 20, minute: 0, second: 0,
+      iana_timezone: "Asia/Bangkok", wednesday_night_rahu: true,
+    });
+    expect(wedNight.astro_weekday).toBe(3); // Wednesday
+    expect(wedNight.taksa_day_index).toBe(7); // Rahu (พุธกลางคืน)
+
+    const thuPreDawn = resolveDateTime({
+      calendar_era: "CE", year: 2026, month: 12, day: 17, hour: 5, minute: 59, second: 0,
+      iana_timezone: "Asia/Bangkok", wednesday_night_rahu: true,
+    });
+    expect(thuPreDawn.astro_weekday).toBe(3); // still Wednesday
+    expect(thuPreDawn.taksa_day_index).toBe(7);
+  });
+
+  it("normalizes angles and computes Lahiri Ayanamsa within expected J2000 bounds", () => {
+    expect(normalizeAngle360(-30)).toBe(330);
+    expect(normalizeAngle360(725)).toBe(5);
+    expect(normalizeAngleDiff(359 - 1)).toBe(-2);
+    expect(normalizeAngleDiff(1 - 359)).toBe(2);
+
+    const j2000Lahiri = computeAyanamsaDeg("lahiri", 2451545.0);
+    expect(j2000Lahiri).toBeCloseTo(23.8531, 3);
+    const y2026Lahiri = computeAyanamsaDeg("lahiri", 2461041.5);
+    expect(y2026Lahiri).toBeGreaterThan(24.2);
+    expect(y2026Lahiri).toBeLessThan(24.25);
+    expect(computeAyanamsaDeg("tropical", 2451545.0)).toBe(0);
+  });
+
+  it("matches independent Vernal Equinox Sun position (2000-03-20 07:35 UTC ≈ 0° Tropical)", () => {
+    const res = calculateThaiAstrology({
+      birth: {
+        calendar_era: "CE", year: 2000, month: 3, day: 20, hour: 7, minute: 35, second: 0,
+        time_accuracy: "exact", birthplace: "Greenwich", latitude: 51.4769, longitude: 0, iana_timezone: "UTC",
+      },
+      config: { method: "nirayana", ayanamsa: "lahiri", planet_set: "extended_12" },
+    });
+    const sun = res.natal.planets.find((p) => p.code === "sun")!;
+    expect(Math.abs(normalizeAngleDiff(sun.longitude_tropical - 0))).toBeLessThan(0.05);
+    expect(Math.abs(normalizeAngleDiff(sun.longitude_sidereal - (360 - 23.856)))).toBeLessThan(0.1);
+    expect(res.natal.planets).toHaveLength(12);
+    expect(res.natal.houses).toHaveLength(12);
+  });
+
+  it("computes spherical Ascendant in correct quadrant (RAMC=0 -> ~90°, RAMC=270 -> ~0°)", () => {
+    const asc0 = computeAstronomicalAscendantTropical(0, 0, 0, 23.44);
+    expect(Math.abs(normalizeAngleDiff(asc0 - 90))).toBeLessThan(0.1);
+    const asc270 = computeAstronomicalAscendantTropical(270, 0, 0, 23.44);
+    expect(Math.abs(normalizeAngleDiff(asc270 - 0))).toBeLessThan(0.1);
+  });
+
+  it("computes D3, D9, D10 divisional charts accurately", () => {
+    expect(getNavamsaSign(0)).toBe(0); // Aries 0° -> Aries
+    expect(getNavamsaSign(30)).toBe(9); // Taurus 0° -> Capricorn
+    expect(getDrekkanaSign(5)).toBe(0); // Aries 5° -> Aries
+    expect(getDrekkanaSign(15)).toBe(4); // Aries 15° -> Leo
+    expect(getDrekkanaSign(25)).toBe(8); // Aries 25° -> Sagittarius
+    expect(getDasamsaSign(0)).toBe(0); // Aries (odd) -> Aries
+    expect(getDasamsaSign(30)).toBe(9); // Taurus (even) -> +8 = 9 (Capricorn)
+  });
+
+  it("computes Taksa, Vimshottari Dasha, Suriyayatra, Transit, and reproducibility", () => {
+    const taksaSun = computeTaksa(0, 30);
+    expect(taksaSun.slots[0].planet_code).toBe("sun");
+    expect(taksaSun.slots[7].role_th).toBe("กาลกิณี");
+    expect(taksaSun.slots[7].planet_code).toBe("venus");
+    expect(taksaSun.maha_taksa_age).toBe(31);
+
+    const dasha = computeVimshottariDasha(0, new Date("2000-01-01T00:00:00Z"), new Date("2002-01-01T00:00:00Z"));
+    expect(dasha.periods).toHaveLength(9);
+    expect(dasha.periods[0].lord).toBe("ketu");
+    const totalYears = dasha.periods.reduce((s, p) => s + p.years, 0);
+    expect(totalYears).toBeCloseTo(120, 2);
+
+    const req = {
+      birth: {
+        calendar_era: "BE" as const, year: 2538, month: 5, day: 15, hour: 9, minute: 30, second: 0,
+        time_accuracy: "exact" as const, birthplace: "Bangkok", latitude: 13.7563, longitude: 100.5018, iana_timezone: "Asia/Bangkok",
+      },
+      transit: {
+        calendar_era: "CE" as const, year: 2026, month: 12, day: 18, hour: 12, minute: 0, second: 0,
+        location_label: "Bangkok", latitude: 13.7563, longitude: 100.5018, iana_timezone: "Asia/Bangkok",
+      },
+      config: { method: "suriyayatra" as const, ascendant_method: "thai_antonati_standard" as const },
+    };
+    const r1 = calculateThaiAstrology(req);
+    const r2 = calculateThaiAstrology(req);
+    expect(r1.input_hash).toBe(r2.input_hash);
+    expect(r1.transit).not.toBeNull();
+    expect(r1.natal.planets.length).toBeGreaterThanOrEqual(7);
+  });
+});

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { PublicShell } from "@/components/PublicShell";
-import { AstrologyCalculator } from "@/components/AstrologyCalculator";
+import { ThaiAstrologyStudio } from "@/modules/thai-astrology/components/ThaiAstrologyStudio";
 import { getDictionary, resolveLocale } from "@/lib/i18n";
 
 const HOUSES = [
@@ -34,8 +34,8 @@ export default async function AstrologyPage({ params }: { params: Promise<{ loca
       </section>
 
       <section className="bg-navy pb-20">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <AstrologyCalculator locale={locale} />
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <ThaiAstrologyStudio locale={locale} />
         </div>
       </section>
 

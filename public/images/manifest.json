@@ -1,0 +1,19 @@
+{
+  "brand": "ARMKANGHORA (โหรทายหนู)",
+  "engine": "Nano Banana (image-generator)",
+  "artDirection": "Modern Thai Astrology × Mystical Luxury × Editorial. Midnight Navy (#10182C), Deep Navy (#17233B), Champagne Gold (#D6B66C), Antique Gold (#B89554), Warm Ivory (#F5F0E6). No embedded text.",
+  "assets": [
+    { "id": "hero-celestial-sphere", "category": "hero", "path": "/images/hero/celestial-sphere.jpg", "status": "generated", "usage": "Homepage hero artwork" },
+    { "id": "bg-navy-celestial", "category": "background", "path": "/images/backgrounds/navy-celestial-texture.jpg", "status": "generated", "usage": "Atmospheric section backdrop" },
+    { "id": "astro-ivory-wheel", "category": "astrology", "path": "/images/astrology/thai-zodiac-wheel-ivory.jpg", "status": "generated", "usage": "Warm ivory editorial zodiac wheel" },
+    { "id": "astro-horathainu-astrolabe", "category": "astrology", "path": "/images/astrology/horathainu-astrolabe.jpg", "status": "generated", "usage": "About & Horathainu article/astrology visual" },
+    { "id": "srv-horathainu", "category": "service", "path": "/images/services/horathainu-reading.jpg", "status": "generated", "usage": "Horathainu Horary Consultation card" },
+    { "id": "srv-natal", "category": "service", "path": "/images/services/natal-chart.jpg", "status": "generated", "usage": "Personal Natal Chart Reading card" },
+    { "id": "srv-yearly", "category": "service", "path": "/images/services/yearly-forecast.jpg", "status": "generated", "usage": "Annual Transit & Life Cycle Forecast card" },
+    { "id": "srv-auspicious", "category": "service", "path": "/images/services/auspicious-timing.jpg", "status": "generated", "usage": "Auspicious Timing Consultation card" },
+    { "id": "art-foundations", "category": "article", "path": "/images/articles/thai-astrology-foundations.jpg", "status": "generated", "usage": "Thai astrology foundations cover" },
+    { "id": "art-planets", "category": "article", "path": "/images/articles/planets-orbits.jpg", "status": "generated", "usage": "Planets & 12 houses cover" },
+    { "id": "portal-sanctuary", "category": "portal", "path": "/images/portal/sanctuary-banner.jpg", "status": "generated", "usage": "Customer portal header banner" },
+    { "id": "ornament-gold-divider", "category": "ornament", "path": null, "status": "quota_exhausted_use_svg", "note": "Image generation returned HTTP 429 RESOURCE_EXHAUSTED during batch 2. Crisp inline vector SVG SectionDivider is used instead.", "prompt": "Minimalist symmetrical horizontal champagne gold (#D6B66C) Thai lotus-bud and four-point star filigree divider on solid #10182C midnight navy background, no text." }
+  ]
+}

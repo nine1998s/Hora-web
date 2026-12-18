@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local development JSON database (do not commit customer data)
+/data/local-db.json
+/data/horary-db.json

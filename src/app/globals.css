@@ -1,26 +1,187 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-navy: #10182C;
+  --color-navy-deep: #0B1120;
+  --color-deep-blue: #17233B;
+  --color-deep-blue-hover: #1E2D4B;
+  --color-gold: #D6B66C;
+  --color-gold-light: #E8CF92;
+  --color-antique-gold: #B89554;
+  --color-antique-gold-dark: #8C6E36;
+  --color-ivory: #F5F0E6;
+  --color-ivory-soft: #EFE8D9;
+  --color-cream: #F8F5EF;
+  --color-muted: #B9B5AD;
+  --color-ink: #10182C;
+  --color-ink-muted: #4A5264;
+
+  --font-sans: var(--font-noto-thai), "Noto Sans Thai", system-ui, sans-serif;
+  --font-heading: var(--font-ibm-thai), var(--font-noto-thai), sans-serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #10182C;
+    color: #F8F5EF;
+    overflow-x: clip;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    background-color: #10182C;
+    color: #F8F5EF;
+    font-family: var(--font-noto-thai), "Noto Sans Thai", system-ui, sans-serif;
+    line-height: 1.7;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-ibm-thai), var(--font-noto-thai), sans-serif;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  /* Prevent iOS zoom on form controls */
+  input, select, textarea {
+    font: inherit;
+    font-size: max(1rem, 1em);
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid #D6B66C;
+    outline-offset: 3px;
+  }
+
+  /* Native modal dialog scroll containment (Modern Web Guidance) */
+  dialog:modal {
+    overscroll-behavior: contain;
+    max-width: min(92vw, 48rem);
+    max-height: 90dvh;
+    margin: auto;
+    border: 1px solid rgba(214, 182, 108, 0.28);
+    background-color: #17233B;
+    color: #F8F5EF;
+    border-radius: 1rem;
+    padding: 0;
+  }
+
+  dialog::backdrop {
+    background: rgba(8, 12, 22, 0.78);
+    backdrop-filter: blur(6px);
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Visually hidden utility (accessible to screen readers; focusable opt-out for skip link) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Editorial gold hairline & surface helpers */
+.font-display-serif {
+  font-family: var(--font-cormorant), Georgia, serif;
+}
+
+.gold-hairline {
+  background: linear-gradient(90deg, transparent, rgba(214, 182, 108, 0.55), transparent);
+  height: 1px;
+}
+
+.gold-hairline-dark {
+  background: linear-gradient(90deg, transparent, rgba(184, 149, 84, 0.5), transparent);
+  height: 1px;
+}
+
+.gold-text-gradient {
+  background: linear-gradient(135deg, #F3E2B3 0%, #D6B66C 48%, #B89554 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.card-luxury {
+  background: linear-gradient(180deg, rgba(23, 35, 59, 0.92) 0%, rgba(16, 24, 44, 0.96) 100%);
+  border: 1px solid rgba(214, 182, 108, 0.18);
+  transition: border-color 0.35s ease, transform 0.35s ease, box-shadow 0.35s ease;
+}
+
+.card-luxury:hover {
+  border-color: rgba(214, 182, 108, 0.52);
+  box-shadow: 0 20px 48px -20px rgba(0, 0, 0, 0.65), 0 0 24px -8px rgba(214, 182, 108, 0.22);
+}
+
+/* Ambient celestial motion — opt-in only under no-preference */
+@keyframes orbit-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbit-reverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes float-gentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes twinkle-soft {
+  0%, 100% { opacity: 0.25; transform: scale(0.9); }
+  50% { opacity: 0.9; transform: scale(1.15); }
+}
+
+@keyframes shimmer-drift {
+  0%, 100% { opacity: 0.35; transform: translate3d(0, 0, 0) scale(1); }
+  50% { opacity: 0.6; transform: translate3d(18px, -12px, 0) scale(1.06); }
+}
+
+.animate-orbit-slow,
+.animate-orbit-reverse,
+.animate-float-gentle,
+.animate-twinkle,
+.animate-shimmer-drift {
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-orbit-slow {
+    animation: orbit-slow 95s linear infinite;
+  }
+  .animate-orbit-reverse {
+    animation: orbit-reverse 130s linear infinite;
+  }
+  .animate-float-gentle {
+    animation: float-gentle 7s ease-in-out infinite;
+  }
+  .animate-twinkle {
+    animation: twinkle-soft 4.8s ease-in-out infinite;
+  }
+  .animate-shimmer-drift {
+    animation: shimmer-drift 12s ease-in-out infinite;
+  }
+}
+
+.motion-paused,
+.motion-paused * {
+  animation-play-state: paused !important;
 }

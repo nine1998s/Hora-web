@@ -334,3 +334,49 @@ export const ZODIAC_SIGNS: ZodiacSign[] = [
 ];
 
 export const DEFAULT_ARMILLARY_ROTATION: [number, number, number] = [0.22, 0.35, 0.12];
+
+export interface ZodiacCameraFocus {
+  centroid: [number, number, number];
+  /** Deterministic subtle lateral/vertical camera approach offset (radians/world units) */
+  angleOffset: [number, number];
+  /** Target constellation scale after Phase C expansion */
+  constellationScale: number;
+  /** Subtle master sphere prominence multiplier */
+  sphereScaleMultiplier: number;
+}
+
+/** Deterministic centroid of a sign's illustrative constellation stars */
+export function getZodiacCentroid(sign: ZodiacSign): [number, number, number] {
+  if (sign.stars.length === 0) return [0, 0, 0.18];
+  let sx = 0;
+  let sy = 0;
+  let sz = 0;
+  for (const st of sign.stars) {
+    sx += st.x;
+    sy += st.y;
+    sz += st.z;
+  }
+  const n = sign.stars.length;
+  return [sx / n, sy / n, sz / n + 0.18];
+}
+
+/**
+ * Computes a deterministic, restrained camera focus & expansion target for a zodiac sign.
+ * Adds a gentle unique angular offset per sign index so consecutive zodiac transitions
+ * sweep smoothly through 3D space without clipping the armillary sphere.
+ */
+export function getZodiacCameraFocus(sign: ZodiacSign): ZodiacCameraFocus {
+  const centroid = getZodiacCentroid(sign);
+  const theta = (sign.index / 12) * Math.PI * 2;
+  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+  const angleOffset: [number, number] = [
+    clamp(Math.cos(theta) * 0.28 + centroid[0] * 0.24, -0.48, 0.48),
+    clamp(Math.sin(theta) * 0.2 + centroid[1] * 0.22, -0.34, 0.34),
+  ];
+  return {
+    centroid,
+    angleOffset,
+    constellationScale: 1.28,
+    sphereScaleMultiplier: 1.07,
+  };
+}

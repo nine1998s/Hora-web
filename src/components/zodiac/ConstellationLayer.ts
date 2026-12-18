@@ -20,6 +20,7 @@ export interface ConstellationRig {
   loadZodiac: (sign: ZodiacSign) => void;
   setLineProgress: (progress: number) => void;
   setAllOpacity: (opacity: number) => void;
+  setStarScaleFactor: (factor: number, haloFactor?: number) => void;
   dispose: () => void;
 }
 
@@ -267,6 +268,14 @@ export function createConstellationLayer(isMobile: boolean): ConstellationRig {
       }
       lineMaterial.opacity = opacity * 0.85;
       glowMaterial.opacity = opacity * 0.7;
+    },
+    setStarScaleFactor(factor: number, haloFactor = factor) {
+      for (let i = 0; i < rig.activeStarCount; i++) {
+        const baseMag = (starMeshes[i].userData.baseMag as number | undefined) ?? 1;
+        const baseHalo = (starHalos[i].userData.baseScale as number | undefined) ?? 0.38;
+        starMeshes[i].scale.setScalar(baseMag * factor);
+        starHalos[i].scale.setScalar(baseHalo * haloFactor);
+      }
     },
     dispose() {
       geometries.forEach((g) => g.dispose());

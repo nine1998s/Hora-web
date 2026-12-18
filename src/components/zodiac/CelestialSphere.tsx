@@ -5,7 +5,10 @@ import Image from "next/image";
 import * as THREE from "three";
 import { createArmillaryRings } from "./ArmillaryRings";
 import { createConstellationLayer } from "./ConstellationLayer";
-import { ZodiacTransitionController } from "./ZodiacTransitionController";
+import {
+  ZodiacTransitionController,
+  type CameraFraming,
+} from "./ZodiacTransitionController";
 import { DEFAULT_ARMILLARY_ROTATION, type ZodiacSign } from "./zodiac-data";
 
 function hasWebGL(): boolean {
@@ -74,7 +77,9 @@ export function CelestialSphere({
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || 680;
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    camera.position.set(0, 0, isMobile ? 11.2 : 8.8);
+    const cameraTarget = new THREE.Vector3(0, 0, 0);
+    camera.position.set(0, 0, isMobile ? 11.4 : 8.6);
+    camera.lookAt(cameraTarget);
 
     // Rich warm champagne-gold & cool midnight-blue studio lighting
     const ambient = new THREE.AmbientLight(0xdbe6ff, 0.55);
@@ -90,22 +95,55 @@ export function CelestialSphere({
 
     // Master rig positioned on the right side on desktop, centered on mobile
     const master = new THREE.Group();
-    const updateFraming = (w: number, h: number) => {
+    const computeFraming = (w: number): CameraFraming => {
       const mobile = w < 768;
       const tablet = w >= 768 && w < 1024;
-      camera.aspect = w / Math.max(1, h);
-      camera.position.z = mobile ? 11.4 : tablet ? 9.8 : 8.6;
-      camera.updateProjectionMatrix();
       if (mobile) {
-        master.position.set(0.35, -0.25, 0);
-        master.scale.setScalar(0.84);
-      } else if (tablet) {
-        master.position.set(1.65, 0.0, 0);
-        master.scale.setScalar(0.92);
-      } else {
-        master.position.set(2.15, 0.05, 0);
-        master.scale.setScalar(1.06);
+        return {
+          basePos: [0, 0, 11.4],
+          baseTarget: [0, 0, 0],
+          sphereCenter: [0.35, -0.15, 0],
+          baseSphereScale: 0.84,
+          zoomDepth: 1.45,
+          focusWeightX: 0.14,
+        };
       }
+      if (tablet) {
+        return {
+          basePos: [0, 0, 9.8],
+          baseTarget: [0, 0, 0],
+          sphereCenter: [1.65, 0.0, 0],
+          baseSphereScale: 0.92,
+          zoomDepth: 1.65,
+          focusWeightX: 0.28,
+        };
+      }
+      return {
+        basePos: [0, 0, 8.6],
+        baseTarget: [0, 0, 0],
+        sphereCenter: [2.15, 0.08, 0],
+        baseSphereScale: 1.06,
+        zoomDepth: 1.9,
+        focusWeightX: 0.34,
+      };
+    };
+
+    let currentFraming = computeFraming(width);
+    let controller: ZodiacTransitionController | null = null;
+
+    const updateFraming = (w: number, h: number) => {
+      currentFraming = computeFraming(w);
+      camera.aspect = w / Math.max(1, h);
+      camera.updateProjectionMatrix();
+      master.position.set(...currentFraming.sphereCenter);
+      if (controller) {
+        controller.syncFraming();
+      } else {
+        camera.position.set(...currentFraming.basePos);
+        cameraTarget.set(...currentFraming.baseTarget);
+        master.scale.setScalar(currentFraming.baseSphereScale);
+      }
+      camera.lookAt(cameraTarget);
       renderer.setSize(w, h);
     };
 
@@ -117,7 +155,12 @@ export function CelestialSphere({
     scene.add(master);
     updateFraming(width, height);
 
-    const controller = new ZodiacTransitionController(rings, constellation);
+    controller = new ZodiacTransitionController(rings, constellation, {
+      position: camera.position,
+      target: cameraTarget,
+      sphereScale: master.scale,
+      getFraming: () => currentFraming,
+    });
     controllerRef.current = controller;
 
     // Subtle pointer parallax
@@ -164,13 +207,18 @@ export function CelestialSphere({
         rings.equatorial.rotation.y -= dt * 0.04;
         constellation.globe.rotation.y += dt * 0.025;
 
-        // Smooth pointer parallax easing
-        pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3);
-        pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3);
+        // Smooth pointer parallax easing (slightly damped when zoomed into a sign)
+        const parallaxFactor = controllerRef.current?.activeSignId ? 0.55 : 1;
+        pointer.x += (pointer.tx * parallaxFactor - pointer.x) * Math.min(1, dt * 3);
+        pointer.y += (pointer.ty * parallaxFactor - pointer.y) * Math.min(1, dt * 3);
         master.rotation.y = pointer.x;
         master.rotation.x = pointer.y;
+
+        // Subtle vertical float on the constellation inside the sphere
+        constellation.constellationGroup.position.y = Math.sin(now * 0.00075) * 0.025;
       }
 
+      camera.lookAt(cameraTarget);
       renderer.render(scene, camera);
     };
     rafId = window.requestAnimationFrame(animate);
@@ -217,6 +265,7 @@ export function CelestialSphere({
   return (
     <div
       ref={containerRef}
+      data-testid="celestial-canvas"
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 h-full w-full"
     />

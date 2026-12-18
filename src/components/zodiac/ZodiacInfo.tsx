@@ -21,12 +21,13 @@ export function ZodiacInfo({
       {sign && (
         <motion.aside
           key={sign.id}
-          initial={{ opacity: 0, y: 12, scale: 0.98 }}
+          data-testid="zodiac-info-panel"
+          initial={{ opacity: 0, y: 14, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 8, scale: 0.98 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          exit={{ opacity: 0, y: 8, scale: 0.97 }}
+          transition={{ duration: 0.38, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
           aria-live="polite"
-          className="mt-6 max-w-md rounded-2xl border border-gold/30 bg-navy/75 px-5 py-4 backdrop-blur-md shadow-xl"
+          className="pointer-events-auto w-full max-w-sm rounded-2xl border border-gold/35 bg-navy/82 px-5 py-4 shadow-2xl shadow-black/40 backdrop-blur-md"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">

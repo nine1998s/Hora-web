@@ -30,7 +30,11 @@ export function HeroSection({
   const dict = getDictionary(locale);
 
   return (
-    <section className="relative flex min-h-[92dvh] flex-col justify-between overflow-hidden bg-navy pt-20">
+    <section
+      data-testid="hero-section"
+      data-selected-zodiac={selectedSign?.id ?? ""}
+      className="relative flex min-h-[92dvh] flex-col justify-between overflow-x-clip overflow-y-hidden bg-navy pt-20"
+    >
       {/* Subtle deep-navy celestial nebula backdrop */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         <Image
@@ -134,10 +138,7 @@ export function HeroSection({
             </Link>
           </motion.div>
 
-          {/* Active Zodiac Info Card (appears smoothly when a zodiac is selected) */}
-          <ZodiacInfo sign={selectedSign} onReset={() => setSelectedSign(null)} locale={locale} />
-
-          {/* Ambient motion pause button (WCAG 2.2.2) */}
+          {/* Ambient motion pause button (WCAG 2.2.2) — helper hint stays mounted to prevent layout shift */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -161,14 +162,22 @@ export function HeroSection({
                 </>
               )}
             </button>
-            {!selectedSign && (
-              <span className="text-xs text-muted/75">
-                {locale === "en"
-                  ? "Select a zodiac sign below to reveal its constellation"
-                  : "เลือกราศีด้านล่างเพื่อชมกลุ่มดาว 3 มิติ"}
-              </span>
-            )}
+            <span
+              aria-hidden={Boolean(selectedSign)}
+              className={`text-xs text-muted/75 transition-opacity duration-300 ${
+                selectedSign ? "pointer-events-none opacity-0" : "opacity-100"
+              }`}
+            >
+              {locale === "en"
+                ? "Select a zodiac sign below to reveal its constellation"
+                : "เลือกราศีด้านล่างเพื่อชมกลุ่มดาว 3 มิติ"}
+            </span>
           </motion.div>
+        </div>
+
+        {/* Floating Zodiac Info Overlay — positioned absolutely out of normal flow (0px layout shift) */}
+        <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20 flex justify-center sm:left-auto sm:right-6 sm:justify-end lg:bottom-7 lg:right-8">
+          <ZodiacInfo sign={selectedSign} onReset={() => setSelectedSign(null)} locale={locale} />
         </div>
       </div>
 

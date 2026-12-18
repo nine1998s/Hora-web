@@ -34,6 +34,7 @@ export function ZodiacSelector({
 
   return (
     <div
+      data-testid="zodiac-selector"
       className="relative z-20 border-y border-gold/20 bg-navy-deep/82 backdrop-blur-md"
       role="region"
       aria-label={isEn ? "Select a zodiac constellation" : "เลือกราศีเพื่อดูกลุ่มดาว 3 มิติ"}

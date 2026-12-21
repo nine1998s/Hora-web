@@ -28,8 +28,10 @@ import {
 } from "./wheel-math";
 import { useWheelZoom } from "./useWheelZoom";
 import { WheelInspectorPanel, type WheelSelection } from "./WheelInspectorPanel";
+import { ClassicThaiWheelLayers } from "./ClassicThaiWheelLayers";
 
 export type WheelMode = "rasi" | "bhava" | "navamsa" | "drekkana" | "dasamsa";
+export type WheelTheme = "observatory" | "classic";
 
 const FONT_NUMERAL = "var(--font-charm), serif";
 const FONT_LABEL = "var(--font-sarabun), 'TH SarabunPSK', sans-serif";
@@ -103,6 +105,7 @@ export function ThaiHoroscopeWheel({
   } = useWheelZoom(svgRef, cameraGroupRef);
 
   const [selection, setSelection] = useState<WheelSelection>({ kind: "none" });
+  const [wheelTheme, setWheelTheme] = useState<WheelTheme>("observatory");
   const [showAspects, setShowAspects] = useState(true);
   const [showNakshatraPadas, setShowNakshatraPadas] = useState(true);
   const [showConstellation, setShowConstellation] = useState(true);
@@ -237,7 +240,44 @@ export function ThaiHoroscopeWheel({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Visual Theme Switcher: Observatory (Navy/Gold) vs Classic Thai (Parchment/Crimson) */}
+            <div
+              role="group"
+              aria-label={isEn ? "Chart visual theme" : "รูปแบบผังดวง"}
+              className="inline-flex h-8 items-center rounded-full border border-gold/30 bg-navy p-0.5 text-[11px]"
+            >
+              <button
+                type="button"
+                aria-pressed={wheelTheme === "observatory"}
+                onClick={() => {
+                  setWheelTheme("observatory");
+                  resetView();
+                }}
+                className={`rounded-full px-2.5 py-1 font-medium transition-colors ${
+                  wheelTheme === "observatory"
+                    ? "bg-gold text-navy"
+                    : "text-muted hover:text-cream"
+                }`}
+              >
+                {isEn ? "Observatory" : "ดาราศาสตร์"}
+              </button>
+              <button
+                type="button"
+                aria-pressed={wheelTheme === "classic"}
+                onClick={() => {
+                  setWheelTheme("classic");
+                  resetView();
+                }}
+                className={`rounded-full px-2.5 py-1 font-medium transition-colors ${
+                  wheelTheme === "classic"
+                    ? "bg-[#F2E6CC] text-[#7F1D1D]"
+                    : "text-muted hover:text-cream"
+                }`}
+              >
+                {isEn ? "Classic" : "ไทยโบราณ"}
+              </button>
+            </div>
             {asc && (
               <button
                 type="button"
@@ -330,7 +370,25 @@ export function ThaiHoroscopeWheel({
             </filter>
           </defs>
 
-          {/* LAYER 1: Background & Celestial Atmosphere (static outside camera group) */}
+          {wheelTheme === "classic" ? (
+            <g ref={cameraGroupRef} id="observatory-camera">
+              <ClassicThaiWheelLayers
+                natal={natal}
+                transit={transit}
+                mode={mode}
+                ascSign={ascSign}
+                focusedSignIndex={focusedSignIndex}
+                focusedPlanetCode={focusedPlanetCode}
+                selection={selection}
+                showTransit={showTransit}
+                isEn={isEn}
+                modeLabel={isEn ? modeTitle[mode].en : modeTitle[mode].th}
+                onSelect={handleSelect}
+              />
+            </g>
+          ) : (
+            <>
+              {/* LAYER 1: Background & Celestial Atmosphere (static outside camera group) */}
           <g id="layer-1-atmosphere">
             <rect width={WHEEL_SIZE} height={WHEEL_SIZE} fill="url(#obsBg)" />
             <circle cx={CX} cy={CY} r={366} fill="none" stroke="#D6B66C" strokeOpacity={0.07} strokeWidth={1} />
@@ -898,6 +956,8 @@ export function ThaiHoroscopeWheel({
             </g>
 
           </g>
+            </>
+          )}
         </svg>
 
         {/* Bottom Legend Footer Bar (in-flow below SVG — never crosses wheel arc or zoomed lines) */}

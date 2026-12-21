@@ -42,13 +42,23 @@ const ELEMENTS: Partial<Record<PlanetCode, ClassicalElements>> = {
   sun:     { revPerMahayuga: 4_320_000,  kaliEpochLon: 0.0,   apogee: 77.283, mandaDeg: 2.183, kind: "sun" },
   moon:    { revPerMahayuga: 57_753_336, kaliEpochLon: 0.0,   apogee: 90.0,   mandaDeg: 5.028, kind: "moon" },
   mars:    { revPerMahayuga: 2_296_832,  kaliEpochLon: 0.0,   apogee: 130.0,  mandaDeg: 11.5,  sighraR: 235 / 360, kind: "sup" },
-  mercury: { revPerMahayuga: 17_937_060, kaliEpochLon: 0.0,   apogee: 220.45, mandaDeg: 4.45,  sighraR: 133 / 360, kind: "inf" },
+  mercury: { revPerMahayuga: 17_937_076, kaliEpochLon: 0.0,   apogee: 220.45, mandaDeg: 4.45,  sighraR: 133 / 360, kind: "inf" },
   jupiter: { revPerMahayuga: 364_220,    kaliEpochLon: 0.0,   apogee: 171.3,  mandaDeg: 5.1,   sighraR: 70 / 360,  kind: "sup" },
   venus:   { revPerMahayuga: 7_022_376,  kaliEpochLon: 0.0,   apogee: 79.8,   mandaDeg: 1.75,  sighraR: 260 / 360, kind: "inf" },
   saturn:  { revPerMahayuga: 146_568,    kaliEpochLon: 0.0,   apogee: 236.6,  mandaDeg: 7.6,   sighraR: 39 / 360,  kind: "sup" },
   rahu:    { revPerMahayuga: -232_238,   kaliEpochLon: 180.0, apogee: 0,      mandaDeg: 0,     kind: "node" },
-  ketu:    { revPerMahayuga: -2_829_600, kaliEpochLon: 0.0,   apogee: 0,      mandaDeg: 0,     kind: "node" },
 };
+
+/**
+ * Classical Thai Suriyayatra Ketu (พระเกตุไทย — คัมภีร์สุริยยาตร์):
+ * Uses Chula Sakarat Harakhun (หรคุณ), period = 679 days, epoch offset = 344,
+ * moving retrograde (360° - (mod(harakhun - 344, 679) / 679) * 360°).
+ */
+export function computeSuriyayatraKetuSidereal(jdUt: number): number {
+  const harakhun = jdUt - CHULA_SAKARAT_EPOCH_JD;
+  const rem = (((harakhun - 344) % 679) + 679) % 679;
+  return normalizeAngle360(360 - (rem / 679) * 360);
+}
 
 /** Computes Chula Sakarat year (จ.ศ.) and Harakhun (หรคุณ) from JD (UT) */
 export function getChulaSakaratInfo(jdUt: number, gregorianYear: number) {
@@ -60,6 +70,7 @@ export function getChulaSakaratInfo(jdUt: number, gregorianYear: number) {
 }
 
 function computeSuriyayatraLon(code: PlanetCode, jdUt: number): number | null {
+  if (code === "ketu") return computeSuriyayatraKetuSidereal(jdUt);
   const el = ELEMENTS[code];
   if (!el) return null;
   const h = jdUt - KALI_YUGA_EPOCH_JD;
@@ -76,14 +87,19 @@ function computeSuriyayatraLon(code: PlanetCode, jdUt: number): number | null {
     return normalizeAngle360(mean + el.mandaDeg * Math.sin((moonApogee - mean) * DEG_TO_RAD));
   }
 
-  // Two-step Surya Siddhanta: Manda (eccentricity) + Sīghra (geocentric parallax)
-  const helio = normalizeAngle360(mean + el.mandaDeg * Math.sin((el.apogee - mean) * DEG_TO_RAD));
   const r = el.sighraR ?? 0;
   if (el.kind === "inf") {
-    const kappa = (helio - meanSun) * DEG_TO_RAD;
-    const eqS = Math.atan2(r * Math.sin(kappa), 1 + r * Math.cos(kappa)) * RAD_TO_DEG;
-    return normalizeAngle360(meanSun + eqS);
+    // Authentic 4-step Surya Siddhanta inferior planet (Mercury/Venus):
+    // Manda applies to geocentric mean (meanSun), Sīghra uses heliocentric `mean`.
+    const eqS1 = Math.atan2(r * Math.sin((mean - meanSun) * DEG_TO_RAD), 1 + r * Math.cos((mean - meanSun) * DEG_TO_RAD)) * RAD_TO_DEG;
+    const m1 = normalizeAngle360(meanSun + 0.5 * eqS1);
+    const m2 = normalizeAngle360(m1 + 0.5 * el.mandaDeg * Math.sin((el.apogee - m1) * DEG_TO_RAD));
+    const m3 = normalizeAngle360(meanSun + el.mandaDeg * Math.sin((el.apogee - m2) * DEG_TO_RAD));
+    const eqS2 = Math.atan2(r * Math.sin((mean - m3) * DEG_TO_RAD), 1 + r * Math.cos((mean - m3) * DEG_TO_RAD)) * RAD_TO_DEG;
+    return normalizeAngle360(m3 + eqS2);
   }
+  // Superior planets (Mars/Jupiter/Saturn): Manda on heliocentric mean + Sīghra parallax
+  const helio = normalizeAngle360(mean + el.mandaDeg * Math.sin((el.apogee - mean) * DEG_TO_RAD));
   const kappa = (meanSun - helio) * DEG_TO_RAD;
   const eqS = Math.atan2(r * Math.sin(kappa), 1 + r * Math.cos(kappa)) * RAD_TO_DEG;
   return normalizeAngle360(helio + eqS);

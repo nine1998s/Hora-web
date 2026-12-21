@@ -61,11 +61,10 @@ export function computeTrueNorthNodeTropical(jdTt: number): number {
  * Clearly flagged as a documented classical convention (unverified against MyHora).
  */
 export function computeThaiKetuSidereal(jdUt: number): number {
-  // Classical Thai Suriyayatra Ketu cycle: 800 years = 524 revolutions (≈ 557.25 days/rev)
   const CS_EPOCH_JD = 1954168.050762;
-  const ahargana = jdUt - CS_EPOCH_JD;
-  const degPerDay = (524 * 360) / 292207; // -0.645569°/day (retrograde)
-  return normalizeAngle360(-ahargana * degPerDay);
+  const harakhun = jdUt - CS_EPOCH_JD;
+  const rem = (((harakhun - 344) % 679) + 679) % 679;
+  return normalizeAngle360(360 - (rem / 679) * 360);
 }
 
 function getGeocentricEclipticOfDate(
@@ -147,8 +146,8 @@ export function getPlanetaryPositions(
       lonTrop = normalizeAngle360(lonSid + ayanamsa);
       lat = 0;
       dist = null;
-      speed = -((524 * 360) / 292207);
-      note = "เกตุไทย (mean retrograde cycle 524 rev / 800 yr, unverified vs MyHora)";
+      speed = -(360 / 679);
+      note = "เกตุไทย (คัมภีร์สุริยยาตร์ รอบ 679 วัน, (หรคุณ - 344) mod 679)";
     } else {
       const cur = getGeocentricEclipticOfDate(code, resolved.utc_date, resolved.jd_tt, config.node_mode);
       const prev = getGeocentricEclipticOfDate(code, beforeDate, beforeJdTt, config.node_mode);

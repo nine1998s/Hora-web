@@ -12,7 +12,7 @@ import {
 import { computeTanuSes } from "./divisional";
 import { getPlanetaryPositions } from "./ephemeris";
 import { computeHouses } from "./houses";
-import { getSuriyayatraPositions } from "./suriyayatra";
+import { getSuriyayatraPositions, getSuriyayatraSunSidereal } from "./suriyayatra";
 import {
   computeAspects,
   computeTaksa,
@@ -35,7 +35,7 @@ export * from "./ayanamsa";
 export * from "./divisional";
 export { getPlanetaryPositions } from "./ephemeris";
 export { getChulaSakaratInfo } from "./suriyayatra";
-export { computeAscendant, computeAstronomicalAscendantTropical } from "./ascendant";
+export { computeAscendant, computeAstronomicalAscendantTropical, computeAnthonathiFixed06Lmt } from "./ascendant";
 export { computeHouses } from "./houses";
 export { computeTaksa, computeTriWai, computeVimshottariDasha, computeAspects } from "./thai-techniques";
 
@@ -70,6 +70,11 @@ function buildSnapshot(params: {
   const ayanamsaCode = params.config.method === "suriyayatra" ? "lahiri" : params.config.ayanamsa;
   const ayanamsaDeg = computeAyanamsaDeg(ayanamsaCode, resolved.jd_tt);
 
+  const sunOverride =
+    params.config.method === "suriyayatra"
+      ? getSuriyayatraSunSidereal(resolved.jd_ut)
+      : undefined;
+
   const ascendant = params.time_unknown
     ? null
     : computeAscendant(
@@ -77,7 +82,8 @@ function buildSnapshot(params: {
         params.latitude,
         params.longitude,
         params.config.ascendant_method,
-        ayanamsaCode
+        ayanamsaCode,
+        sunOverride
       );
 
   const ascSignIndex = ascendant ? ascendant.sign_index : 0;

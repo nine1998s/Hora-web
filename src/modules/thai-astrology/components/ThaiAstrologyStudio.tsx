@@ -406,7 +406,7 @@ export function ThaiAstrologyStudio({ locale = "th" }: { locale?: "th" | "en" })
                 <label className={labelCls}>{isEn ? "Ascendant Method" : "วิธีคำนวณลัคนา"}</label>
                 <select value={ascMethod} onChange={(e) => setAscMethod(e.target.value as AscendantMethodCode)} className={inputCls}>
                   <option value="astronomical_sidereal">{isEn ? "Astronomical Sidereal" : "ดาราศาสตร์ (นิรายนะ)"}</option>
-                  <option value="thai_antonati_standard">{isEn ? "Thai Anto-nati (Sunrise)" : "อันโตนาทีสามัญ (อาทิตย์อุทัย)"}</option>
+                  <option value="thai_antonati_standard">{isEn ? "Anthonathi Saman (06:00 + LMT)" : "อันโตนาทีสามัญ อาทิตย์อุทัย 06:00น. ปรับเวลาท้องถิ่น"}</option>
                   <option value="astronomical_tropical">{isEn ? "Astronomical Tropical" : "ดาราศาสตร์ (สายนะ)"}</option>
                 </select>
               </div>
@@ -452,10 +452,10 @@ export function ThaiAstrologyStudio({ locale = "th" }: { locale?: "th" | "en" })
             </label>
 
             {method === "suriyayatra" && (
-              <div className="rounded-xl border border-amber-400/35 bg-amber-950/35 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-200/90">
+              <div className="rounded-xl border border-gold/30 bg-navy/60 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted">
                 {isEn
-                  ? "Suriyayatra mode currently emits Sun, Moon, Rahu, and Thai Ketu (Surya Siddhanta Mahayuga mean + manda, UNVERIFIED vs MyHora). Mars, Mercury, Jupiter, Venus, and Saturn Sīghra tables are NOT IMPLEMENTED to avoid inaccurate geocentric positions."
-                  : "โหมดสุริยยาตร์แสดงเฉพาะ อาทิตย์ จันทร์ ราหู และเกตุไทย (mean + manda จากคัมภีร์สุริยยาตร์, UNVERIFIED เทียบ MyHora) — ดาวอังคาร พุธ พฤหัสบดี ศุกร์ เสาร์ (ตารางศีฆรผล) ยังอยู่ในสถานะ NOT IMPLEMENTED เพื่อไม่ให้แสดงตำแหน่งคลาดเคลื่อน"}
+                  ? "Suriyayatra computes 9 classical planets (๑–๙) using Surya Siddhanta Manda + Sīghra equations plus Uranus (๐) from Nirayana Lahiri (UNVERIFIED vs MyHora)."
+                  : "โหมดสุริยยาตร์คำนวณครบ 10 ดวง (๑–๙ ด้วยสูตรมัณฑผล + ศีฆรผลตามคัมภีร์สุริยยาตร์ และ ๐ มฤตยูจากนิรายนะ · สถานะ UNVERIFIED รอเทียบกับ MyHora)"}
               </div>
             )}
 

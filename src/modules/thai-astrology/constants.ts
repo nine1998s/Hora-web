@@ -20,18 +20,18 @@ export interface ZodiacMeta {
 }
 
 export const ZODIAC_SIGNS_META: ZodiacMeta[] = [
-  { index: 0, th: "เมษ", short_th: "มษ", en: "Aries", symbol: "♈", element_th: "ไฟ", element_en: "Fire", ruler: "mars", antonati_min: 96 },
-  { index: 1, th: "พฤษภ", short_th: "พภ", en: "Taurus", symbol: "♉", element_th: "ดิน", element_en: "Earth", ruler: "venus", antonati_min: 112 },
-  { index: 2, th: "มิถุน", short_th: "มถ", en: "Gemini", symbol: "♊", element_th: "ลม", element_en: "Air", ruler: "mercury", antonati_min: 128 },
-  { index: 3, th: "กรกฎ", short_th: "กฏ", en: "Cancer", symbol: "♋", element_th: "น้ำ", element_en: "Water", ruler: "moon", antonati_min: 144 },
-  { index: 4, th: "สิงห์", short_th: "สห", en: "Leo", symbol: "♌", element_th: "ไฟ", element_en: "Fire", ruler: "sun", antonati_min: 128 },
-  { index: 5, th: "กันย์", short_th: "กน", en: "Virgo", symbol: "♍", element_th: "ดิน", element_en: "Earth", ruler: "mercury", antonati_min: 112 },
-  { index: 6, th: "ตุลย์", short_th: "ตล", en: "Libra", symbol: "♎", element_th: "ลม", element_en: "Air", ruler: "venus", antonati_min: 96 },
-  { index: 7, th: "พิจิก", short_th: "พจ", en: "Scorpio", symbol: "♏", element_th: "น้ำ", element_en: "Water", ruler: "mars", antonati_min: 112 },
-  { index: 8, th: "ธนู", short_th: "ธน", en: "Sagittarius", symbol: "♐", element_th: "ไฟ", element_en: "Fire", ruler: "jupiter", antonati_min: 128 },
-  { index: 9, th: "มังกร", short_th: "มก", en: "Capricorn", symbol: "♑", element_th: "ดิน", element_en: "Earth", ruler: "saturn", antonati_min: 144 },
-  { index: 10, th: "กุมภ์", short_th: "กภ", en: "Aquarius", symbol: "♒", element_th: "ลม", element_en: "Air", ruler: "rahu", antonati_min: 128 },
-  { index: 11, th: "มีน", short_th: "มน", en: "Pisces", symbol: "♓", element_th: "น้ำ", element_en: "Water", ruler: "jupiter", antonati_min: 112 },
+  { index: 0, th: "เมษ", short_th: "มษ", en: "Aries", symbol: "♈", element_th: "ไฟ", element_en: "Fire", ruler: "mars", antonati_min: 120 },
+  { index: 1, th: "พฤษภ", short_th: "พภ", en: "Taurus", symbol: "♉", element_th: "ดิน", element_en: "Earth", ruler: "venus", antonati_min: 96 },
+  { index: 2, th: "มิถุน", short_th: "มถ", en: "Gemini", symbol: "♊", element_th: "ลม", element_en: "Air", ruler: "mercury", antonati_min: 72 },
+  { index: 3, th: "กรกฎ", short_th: "กฏ", en: "Cancer", symbol: "♋", element_th: "น้ำ", element_en: "Water", ruler: "moon", antonati_min: 120 },
+  { index: 4, th: "สิงห์", short_th: "สห", en: "Leo", symbol: "♌", element_th: "ไฟ", element_en: "Fire", ruler: "sun", antonati_min: 144 },
+  { index: 5, th: "กันย์", short_th: "กน", en: "Virgo", symbol: "♍", element_th: "ดิน", element_en: "Earth", ruler: "mercury", antonati_min: 168 },
+  { index: 6, th: "ตุลย์", short_th: "ตล", en: "Libra", symbol: "♎", element_th: "ลม", element_en: "Air", ruler: "venus", antonati_min: 168 },
+  { index: 7, th: "พิจิก", short_th: "พจ", en: "Scorpio", symbol: "♏", element_th: "น้ำ", element_en: "Water", ruler: "mars", antonati_min: 144 },
+  { index: 8, th: "ธนู", short_th: "ธน", en: "Sagittarius", symbol: "♐", element_th: "ไฟ", element_en: "Fire", ruler: "jupiter", antonati_min: 120 },
+  { index: 9, th: "มังกร", short_th: "มก", en: "Capricorn", symbol: "♑", element_th: "ดิน", element_en: "Earth", ruler: "saturn", antonati_min: 72 },
+  { index: 10, th: "กุมภ์", short_th: "กภ", en: "Aquarius", symbol: "♒", element_th: "ลม", element_en: "Air", ruler: "rahu", antonati_min: 96 },
+  { index: 11, th: "มีน", short_th: "มน", en: "Pisces", symbol: "♓", element_th: "น้ำ", element_en: "Water", ruler: "jupiter", antonati_min: 120 },
 ];
 
 export const HOUSES_META = [

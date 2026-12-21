@@ -365,6 +365,18 @@ export function WheelInspectorPanel({
             {asc.roek_th} · {asc.pada}
           </dd>
         </div>
+        {asc.lmt_time_str && (
+          <div className="col-span-2 rounded-xl bg-navy/60 p-2.5">
+            <dt className="text-[10px] text-muted">{isEn ? "Local Mean Time (LMT)" : "เวลาท้องถิ่น (LMT)"}</dt>
+            <dd className="font-mono text-gold">
+              {asc.lmt_time_str}{" "}
+              <span className="text-[10px] text-muted">
+                (Δ {asc.lmt_correction_minutes !== undefined && asc.lmt_correction_minutes > 0 ? "+" : ""}
+                {asc.lmt_correction_minutes} {isEn ? "min" : "นาที"})
+              </span>
+            </dd>
+          </div>
+        )}
       </dl>
       <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted">
         <Compass className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />

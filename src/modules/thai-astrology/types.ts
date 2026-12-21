@@ -151,6 +151,8 @@ export interface AscendantResult {
   drekkana_sign: number;
   dasamsa_sign: number;
   sunrise_local_iso?: string | null;
+  lmt_time_str?: string;
+  lmt_correction_minutes?: number;
   validation_status: ValidationStatus;
 }
 

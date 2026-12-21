@@ -13,8 +13,6 @@ const RAD_TO_DEG = 180 / Math.PI;
  * RAMC = LMST = GMST + East Longitude.
  * Eastern horizon intersects ecliptic at:
  *   λ_asc = atan2(cos(RAMC), -(sin(RAMC)*cos(ε) + tan(φ)*sin(ε)))
- * Verified for northern hemisphere: at RAMC = 0° (vernal equinox on MC), Ascendant ≈ 90° (Cancer).
- * At RAMC = 270° (24h vernal sunrise), Ascendant ≈ 0° (Aries).
  */
 export function computeAstronomicalAscendantTropical(
   gmstDeg: number,
@@ -31,56 +29,73 @@ export function computeAstronomicalAscendantTropical(
 }
 
 /**
- * Standard Thai Anto-nati (อันโตนาทีสามัญ — sunrise-based unequal sign rising durations):
- * Finds the most recent sunrise prior to birth time via astronomy-engine, takes the Sun's
- * sidereal longitude at sunrise as the starting ascendant, and advances through the 12 signs
- * using the classical Thai Anto-nati table (96–144 min/sign, summing to 1,440 min).
+ * MyHora Method 4 — อันโตนาทีสามัญ อาทิตย์อุทัย 06:00น. ปรับเวลาท้องถิ่น (LMT):
+ * - Standard meridian = (utcOffsetMinutes / 60) * 15 (105°E for Thailand UTC+7).
+ * - correctionMinutes = (longitude - stdMeridian) * 4.
+ * - localMeanTime = birthTimeMinutes + correctionMinutes (handles pre-06:00 & midnight wrap).
+ * - Fixed sunrise = 06:00 (360 min); starts from Sun's sidereal longitude and walks
+ *   the 12 signs using the Anthonathi Saman table (120, 96, 72, 120, 144, 168, 168, 144, 120, 72, 96, 120).
  */
-function computeThaiAntonatiSidereal(
-  resolved: ResolvedDateTime,
-  latitude: number,
-  longitude: number,
-  ayanamsaDeg: number
-): { lonSid: number; sunriseIso: string | null } {
-  const observer = new Astronomy.Observer(latitude, longitude, 0);
-  // Search backwards up to 1.2 days for the most recent sunrise before birth
-  const sunrise = Astronomy.SearchRiseSet(
-    Astronomy.Body.Sun,
-    observer,
-    +1,
-    resolved.utc_date,
-    -1.2
-  );
-  if (!sunrise) {
-    const sunNow = Astronomy.SunPosition(resolved.utc_date);
-    return { lonSid: normalizeAngle360(sunNow.elon - ayanamsaDeg), sunriseIso: null };
-  }
-  const sunAtRise = Astronomy.SunPosition(sunrise.date);
-  const startLon = normalizeAngle360(sunAtRise.elon - ayanamsaDeg);
-  let elapsedMin = (resolved.utc_date.getTime() - sunrise.date.getTime()) / 60000;
-  elapsedMin = ((elapsedMin % 1440) + 1440) % 1440;
+export function computeAnthonathiFixed06Lmt(params: {
+  birthTimeMinutes: number;
+  longitudeDeg: number;
+  utcOffsetMinutes: number;
+  sunSiderealLon: number;
+}): {
+  lonSid: number;
+  lmtCorrectionMinutes: number;
+  lmtTimeStr: string;
+  elapsedMinutes: number;
+} {
+  const stdMeridian = (params.utcOffsetMinutes / 60) * 15;
+  const lmtCorrectionMinutes = (params.longitudeDeg - stdMeridian) * 4;
+  const lmtMinutes = (((params.birthTimeMinutes + lmtCorrectionMinutes) % 1440) + 1440) % 1440;
+  const lmtTotalSec = Math.round(lmtMinutes * 60) % 86400;
+  const lh = Math.floor(lmtTotalSec / 3600);
+  const lm = Math.floor((lmtTotalSec % 3600) / 60);
+  const ls = lmtTotalSec % 60;
+  const lmtTimeStr = `${String(lh).padStart(2, "0")}:${String(lm).padStart(2, "0")}:${String(ls).padStart(2, "0")}`;
 
+  // Fixed sunrise at 06:00 (360 min); pre-06:00 wraps cleanly into previous astrological day
+  const elapsedMinutes = (((lmtMinutes - 360) % 1440) + 1440) % 1440;
+  const startLon = normalizeAngle360(params.sunSiderealLon);
   let signIdx = Math.floor(startLon / 30) % 12;
-  const fracInSign = (startLon % 30) / 30;
-  const firstRemMin = (1 - fracInSign) * ZODIAC_SIGNS_META[signIdx].antonati_min;
+  const degInSign = startLon - signIdx * 30;
+  const firstRemMin = ((30 - degInSign) * ZODIAC_SIGNS_META[signIdx].antonati_min) / 30;
 
-  if (elapsedMin <= firstRemMin) {
-    const addedDeg = (elapsedMin / ZODIAC_SIGNS_META[signIdx].antonati_min) * 30;
-    return { lonSid: normalizeAngle360(startLon + addedDeg), sunriseIso: sunrise.date.toISOString() };
+  if (elapsedMinutes <= firstRemMin) {
+    const addedDeg = (elapsedMinutes * 30) / ZODIAC_SIGNS_META[signIdx].antonati_min;
+    return {
+      lonSid: normalizeAngle360(startLon + addedDeg),
+      lmtCorrectionMinutes: Number(lmtCorrectionMinutes.toFixed(2)),
+      lmtTimeStr,
+      elapsedMinutes,
+    };
   }
 
-  elapsedMin -= firstRemMin;
+  let rem = elapsedMinutes - firstRemMin;
   signIdx = (signIdx + 1) % 12;
   for (let i = 0; i < 12; i++) {
     const dur = ZODIAC_SIGNS_META[signIdx].antonati_min;
-    if (elapsedMin <= dur) {
-      const deg = (elapsedMin / dur) * 30;
-      return { lonSid: normalizeAngle360(signIdx * 30 + deg), sunriseIso: sunrise.date.toISOString() };
+    if (rem <= dur) {
+      const deg = (rem * 30) / dur;
+      return {
+        lonSid: normalizeAngle360(signIdx * 30 + deg),
+        lmtCorrectionMinutes: Number(lmtCorrectionMinutes.toFixed(2)),
+        lmtTimeStr,
+        elapsedMinutes,
+      };
     }
-    elapsedMin -= dur;
+    rem -= dur;
     signIdx = (signIdx + 1) % 12;
   }
-  return { lonSid: startLon, sunriseIso: sunrise.date.toISOString() };
+
+  return {
+    lonSid: startLon,
+    lmtCorrectionMinutes: Number(lmtCorrectionMinutes.toFixed(2)),
+    lmtTimeStr,
+    elapsedMinutes,
+  };
 }
 
 export function computeAscendant(
@@ -88,7 +103,8 @@ export function computeAscendant(
   latitude: number,
   longitude: number,
   method: AscendantMethodCode,
-  ayanamsaCode: AyanamsaCode
+  ayanamsaCode: AyanamsaCode,
+  sunSiderealOverride?: number
 ): AscendantResult {
   const ayanamsaDeg = computeAyanamsaDeg(ayanamsaCode, resolved.jd_tt);
   const obliquity = meanObliquityDeg(resolved.jd_tt);
@@ -97,15 +113,29 @@ export function computeAscendant(
   let lonSid: number;
   let primaryLon: number;
   let note: string;
-  let sunriseIso: string | null | undefined;
+  let lmtTimeStr: string | undefined;
+  let lmtCorrectionMinutes: number | undefined;
 
   if (method === "thai_antonati_standard") {
-    const res = computeThaiAntonatiSidereal(resolved, latitude, longitude, ayanamsaDeg);
+    const [hh, mm, ss] = resolved.original_time_str.split(":").map(Number);
+    const birthTimeMinutes = hh * 60 + mm + ss / 60;
+    const sunSid =
+      sunSiderealOverride !== undefined
+        ? sunSiderealOverride
+        : normalizeAngle360(Astronomy.SunPosition(resolved.utc_date).elon - ayanamsaDeg);
+
+    const res = computeAnthonathiFixed06Lmt({
+      birthTimeMinutes,
+      longitudeDeg: longitude,
+      utcOffsetMinutes: resolved.utc_offset_minutes,
+      sunSiderealLon: sunSid,
+    });
     lonSid = res.lonSid;
     lonTrop = normalizeAngle360(lonSid + ayanamsaDeg);
     primaryLon = ayanamsaCode === "tropical" ? lonTrop : lonSid;
-    sunriseIso = res.sunriseIso;
-    note = "อันโตนาทีสามัญ (อ้างอิงเวลาอาทิตย์อุทัยจริงจาก astronomy-engine + ตาราง 96–144 นาที/ราศี)";
+    lmtTimeStr = res.lmtTimeStr;
+    lmtCorrectionMinutes = res.lmtCorrectionMinutes;
+    note = `อันโตนาทีสามัญ อาทิตย์อุทัย 06:00 น. ปรับเวลาท้องถิ่น (LMT ${res.lmtTimeStr}, Δ ${res.lmtCorrectionMinutes > 0 ? "+" : ""}${res.lmtCorrectionMinutes} นาที)`;
   } else if (method === "astronomical_tropical") {
     lonTrop = computeAstronomicalAscendantTropical(resolved.gmst_deg, latitude, longitude, obliquity);
     lonSid = normalizeAngle360(lonTrop - ayanamsaDeg);
@@ -138,7 +168,8 @@ export function computeAscendant(
     navamsa_sign: getNavamsaSign(primaryLon),
     drekkana_sign: getDrekkanaSign(primaryLon),
     dasamsa_sign: getDasamsaSign(primaryLon),
-    sunrise_local_iso: sunriseIso,
+    lmt_time_str: lmtTimeStr,
+    lmt_correction_minutes: lmtCorrectionMinutes,
     validation_status: "UNVERIFIED",
   };
 }

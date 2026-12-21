@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  ZODIAC_SIGNS_META,
   approxDeltaTSeconds,
   calculateThaiAstrology,
+  computeAnthonathiFixed06Lmt,
   computeAstronomicalAscendantTropical,
   computeAyanamsaDeg,
   computeHouses,
@@ -153,8 +155,47 @@ describe("ARMKANGHORA Thai Astrology Engine", () => {
     const r2 = calculateThaiAstrology(req);
     expect(r1.input_hash).toBe(r2.input_hash);
     expect(r1.transit).not.toBeNull();
-    // Phase 2 audit: Suriyayatra omits unverified Sīghra planets (mars..saturn)
-    expect(r1.natal.planets.map((p) => p.code)).toEqual(["sun", "moon", "rahu", "ketu"]);
+    // Full 10-planet Suriyayatra (Manda + Sīghra 1–9 + Uranus 0)
+    expect(r1.natal.planets).toHaveLength(10);
+    expect(r1.natal.ascendant?.lmt_time_str).toBeDefined();
+  });
+
+  it("matches MyHora Method 4 Anthonathi Saman (06:00 + LMT) golden examples", () => {
+    // 1. Sum of Anthonathi Saman table = 1,440 min (24 hours)
+    const totalMin = ZODIAC_SIGNS_META.reduce((s, z) => s + z.antonati_min, 0);
+    expect(totalMin).toBe(1440);
+
+    // 2. Bangkok 100.5°E, 10:18, Sun = Libra 10°00' (190°) -> LMT 10:00, Asc = Scorpio 26°40' (236.6667°)
+    const bkk = computeAnthonathiFixed06Lmt({
+      birthTimeMinutes: 10 * 60 + 18,
+      longitudeDeg: 100.5,
+      utcOffsetMinutes: 420,
+      sunSiderealLon: 190,
+    });
+    expect(bkk.lmtCorrectionMinutes).toBeCloseTo(-18, 2);
+    expect(bkk.lmtTimeStr).toBe("10:00:00");
+    expect(bkk.lonSid).toBeCloseTo(210 + 26 + 40 / 60, 3); // พิจิก 26°40'
+
+    // 3. Chiang Mai 98.985°E, 17:40 -> Δ -24.06 min, LMT 17:15:56
+    const cnx = computeAnthonathiFixed06Lmt({
+      birthTimeMinutes: 17 * 60 + 40,
+      longitudeDeg: 98.985,
+      utcOffsetMinutes: 420,
+      sunSiderealLon: 199,
+    });
+    expect(cnx.lmtCorrectionMinutes).toBeCloseTo(-24.06, 2);
+    expect(cnx.lmtTimeStr).toBe("17:15:56");
+
+    // 4. Pre-06:00 wrap-around (03:00 LMT = 21 hours = 1260 min elapsed after 06:00)
+    const preDawn = computeAnthonathiFixed06Lmt({
+      birthTimeMinutes: 3 * 60,
+      longitudeDeg: 105,
+      utcOffsetMinutes: 420,
+      sunSiderealLon: 0,
+    });
+    expect(preDawn.elapsedMinutes).toBe(1260);
+    expect(preDawn.lonSid).toBeGreaterThanOrEqual(0);
+    expect(preDawn.lonSid).toBeLessThan(360);
   });
 
   it("regression: matches NASA/Espenak Delta-T (1900–2020) within ±3s and clamps toDms below 30°", () => {

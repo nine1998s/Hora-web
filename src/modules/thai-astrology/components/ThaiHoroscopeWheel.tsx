@@ -2,7 +2,6 @@
 
 import { useMemo, useRef, useState } from "react";
 import {
-  Compass,
   GitBranch,
   Maximize2,
   RotateCcw,
@@ -31,6 +30,9 @@ import { useWheelZoom } from "./useWheelZoom";
 import { WheelInspectorPanel, type WheelSelection } from "./WheelInspectorPanel";
 
 export type WheelMode = "rasi" | "bhava" | "navamsa" | "drekkana" | "dasamsa";
+
+const FONT_NUMERAL = "var(--font-charm), serif";
+const FONT_LABEL = "var(--font-sarabun), 'TH SarabunPSK', sans-serif";
 
 const ASPECT_COLORS: Record<AspectRecord["type"], string> = {
   conjunction: "#D6B66C",
@@ -241,14 +243,17 @@ export function ThaiHoroscopeWheel({
                 type="button"
                 onClick={() => handleSelect({ kind: "ascendant" })}
                 aria-label={isEn ? "Focus ascendant" : "โฟกัสลัคนา"}
-                className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] transition-colors ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] transition-colors ${
                   selection.kind === "ascendant"
-                    ? "border-gold bg-gold font-semibold text-navy"
+                    ? "border-gold bg-ivory font-semibold text-navy"
                     : "border-gold/30 bg-navy text-gold hover:border-gold"
                 }`}
               >
-                <Compass className="h-3 w-3" />
-                ลั
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-gold/60 bg-ivory p-0.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/astrology/lagna-glyph.png" alt="ลั" className="h-3.5 w-3.5 object-contain" />
+                </span>
+                <span className="hidden sm:inline">{isEn ? "Asc" : "ลัคนา"}</span>
               </button>
             )}
             <button
@@ -286,6 +291,7 @@ export function ThaiHoroscopeWheel({
         <svg
           ref={svgRef}
           viewBox={`0 0 ${WHEEL_SIZE} ${WHEEL_SIZE}`}
+          style={{ fontFamily: FONT_LABEL }}
           className={`block aspect-square h-auto w-full touch-none select-none ${
             isDragging ? "cursor-grabbing" : zoomPercent > 102 ? "cursor-grab" : "cursor-default"
           }`}
@@ -370,11 +376,11 @@ export function ThaiHoroscopeWheel({
                     x={pt.x}
                     y={pt.y}
                     fill="#D6B66C"
-                    fontSize={10}
-                    fontWeight={500}
+                    fontSize={10.5}
+                    fontWeight={400}
                     textAnchor="middle"
                     dominantBaseline="middle"
-                    opacity={0.85}
+                    opacity={0.88}
                   >
                     {deg}°
                   </text>
@@ -444,8 +450,8 @@ export function ThaiHoroscopeWheel({
                       x={thPt.x}
                       y={thPt.y}
                       fill={isSelected || isAscSign ? "#FFF5D6" : "#F5F0E6"}
-                      fontSize={12.5}
-                      fontWeight={600}
+                      fontSize={14}
+                      fontWeight={700}
                       textAnchor="middle"
                       dominantBaseline="middle"
                       transform={`rotate(${rot} ${thPt.x} ${thPt.y})`}
@@ -712,13 +718,14 @@ export function ThaiHoroscopeWheel({
                 const pt = polar(RADII.transitOrbit, tm.displayLon);
                 return (
                   <g key={`tr-${tm.id}`} pointerEvents="none">
-                    <circle cx={pt.x} cy={pt.y} r={8.5} fill="#0F1C34" stroke="#7CC4FA" strokeWidth={1.1} />
+                    <circle cx={pt.x} cy={pt.y} r={9.5} fill="#0F1C34" stroke="#7CC4FA" strokeWidth={1.1} />
                     <text
                       x={pt.x}
-                      y={pt.y + 0.5}
+                      y={pt.y + 1}
                       fill="#7CC4FA"
-                      fontSize={9}
-                      fontWeight={600}
+                      fontFamily={FONT_NUMERAL}
+                      fontSize={11.5}
+                      fontWeight={700}
                       textAnchor="middle"
                       dominantBaseline="middle"
                     >
@@ -769,7 +776,7 @@ export function ThaiHoroscopeWheel({
                     <circle
                       cx={pt.x}
                       cy={pt.y}
-                      r={isSelected ? 14 : 11.5}
+                      r={isSelected ? 15 : 12.5}
                       fill={isSelected ? meta.color : "#142038"}
                       stroke={meta.color}
                       strokeWidth={isSelected ? 2 : 1.3}
@@ -777,9 +784,10 @@ export function ThaiHoroscopeWheel({
                     />
                     <text
                       x={pt.x}
-                      y={pt.y + 0.5}
+                      y={pt.y + 1.2}
                       fill={isSelected ? "#0B1120" : "#FFF8E7"}
-                      fontSize={isSelected ? 13 : 11.5}
+                      fontFamily={FONT_NUMERAL}
+                      fontSize={isSelected ? 16 : 14.5}
                       fontWeight={700}
                       textAnchor="middle"
                       dominantBaseline="middle"
@@ -846,22 +854,20 @@ export function ThaiHoroscopeWheel({
                         <circle
                           cx={badge.x}
                           cy={badge.y}
-                          r={12}
-                          fill="url(#goldBezel)"
-                          stroke="#FFF5D6"
-                          strokeWidth={1.4}
+                          r={14.5}
+                          fill="#F5F0E6"
+                          stroke="#D6B66C"
+                          strokeWidth={1.8}
+                          filter="url(#softGoldGlow)"
                         />
-                        <text
-                          x={badge.x}
-                          y={badge.y + 0.5}
-                          fill="#0B1120"
-                          fontSize={11}
-                          fontWeight={800}
-                          textAnchor="middle"
-                          dominantBaseline="middle"
-                        >
-                          ลั
-                        </text>
+                        <image
+                          href="/images/astrology/lagna-glyph.png"
+                          x={badge.x - 10.5}
+                          y={badge.y - 10.5}
+                          width={21}
+                          height={21}
+                          preserveAspectRatio="xMidYMid meet"
+                        />
                       </>
                     );
                   })()}
@@ -874,13 +880,13 @@ export function ThaiHoroscopeWheel({
               </g>
               <circle cx={CX} cy={CY} r={RADII.hubOuter} fill="url(#hubBg)" stroke="url(#goldBezel)" strokeWidth={3} />
               <circle cx={CX} cy={CY} r={RADII.hubInner} fill="none" stroke="#D6B66C" strokeWidth={1} strokeOpacity={0.55} />
-              <text x={CX} y={CY - 20} fill="#D6B66C" fontSize={10} fontWeight={600} letterSpacing={1} textAnchor="middle">
+              <text x={CX} y={CY - 20} fill="#D6B66C" fontSize={11.5} fontWeight={700} letterSpacing={0.6} textAnchor="middle">
                 {isEn ? modeTitle[mode].en : modeTitle[mode].th}
               </text>
-              <text x={CX} y={CY + 4} fill="#FFF8E7" fontSize={20} fontWeight={700} textAnchor="middle">
+              <text x={CX} y={CY + 4} fill="#FFF8E7" fontSize={21} fontWeight={700} textAnchor="middle">
                 {asc ? asc.dms.short : "—"}
               </text>
-              <text x={CX} y={CY + 24} fill="#C9B990" fontSize={9.5} textAnchor="middle">
+              <text x={CX} y={CY + 24} fill="#C9B990" fontSize={11} fontWeight={700} textAnchor="middle">
                 {asc
                   ? isEn
                     ? ZODIAC_SIGNS_META[asc.sign_index].en

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, IBM_Plex_Sans_Thai, Noto_Sans_Thai } from "next/font/google";
+import { Charm, Cormorant_Garamond, IBM_Plex_Sans_Thai, Noto_Sans_Thai, Sarabun } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { BRAND, getSiteUrl } from "@/lib/config";
@@ -23,6 +23,20 @@ const notoThai = Noto_Sans_Thai({
   subsets: ["thai", "latin"],
   weight: ["300", "400", "500", "600", "700"],
   variable: "--font-noto-thai",
+  display: "swap",
+});
+
+const charm = Charm({
+  subsets: ["thai", "latin"],
+  weight: ["700"],
+  variable: "--font-charm",
+  display: "swap",
+});
+
+const sarabun = Sarabun({
+  subsets: ["thai", "latin"],
+  weight: ["400", "700"],
+  variable: "--font-sarabun",
   display: "swap",
 });
 
@@ -92,7 +106,7 @@ export default function RootLayout({
   return (
     <html
       lang="th"
-      className={`${cormorant.variable} ${ibmThai.variable} ${notoThai.variable}`}
+      className={`${cormorant.variable} ${ibmThai.variable} ${notoThai.variable} ${charm.variable} ${sarabun.variable}`}
     >
       <body className="min-h-dvh bg-navy text-cream antialiased selection:bg-gold/30 selection:text-cream">
         <a

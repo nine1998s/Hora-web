@@ -84,7 +84,12 @@ export function WheelInspectorPanel({
                 className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-gold/10"
               >
                 <span className="flex items-center gap-2 font-medium text-cream">
-                  <span style={{ color: PLANETS_META[p.code].color }}>{p.thai_numeral}</span>
+                  <span
+                    className="inline-block w-4 text-center text-base leading-none font-bold"
+                    style={{ color: PLANETS_META[p.code].color, fontFamily: "var(--font-charm), serif" }}
+                  >
+                    {p.thai_numeral}
+                  </span>
                   <span>{isEn ? p.name_en : p.name_th}</span>
                   {p.is_retrograde && (
                     <span className="rounded bg-amber-500/20 px-1 text-[9px] text-amber-300">พ</span>
@@ -249,7 +254,13 @@ export function WheelInspectorPanel({
               onClick={() => onSelect({ kind: "ascendant" })}
               className="flex w-full items-center justify-between rounded-lg border border-gold/35 bg-gold/10 px-2.5 py-1.5 text-gold"
             >
-              <span>ลั {isEn ? "Ascendant" : "ลัคนา"}</span>
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-gold/60 bg-ivory p-0.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/astrology/lagna-glyph.png" alt="ลั" className="h-3.5 w-3.5 object-contain" />
+                </span>
+                {isEn ? "Ascendant" : "ลัคนา"}
+              </span>
               <span className="font-mono">{asc?.dms.short}</span>
             </button>
           )}

@@ -624,7 +624,15 @@ export function ThaiAstrologyStudio({ locale = "th" }: { locale?: "th" | "en" })
                   <tbody className="divide-y divide-gold/10 text-cream">
                     {result.natal.ascendant && (
                       <tr className="bg-gold/5 font-medium">
-                        <td className="py-2.5 pr-3 text-gold">ลั {isEn ? "Ascendant" : "ลัคนา"}</td>
+                        <td className="py-2.5 pr-3 text-gold">
+                          <span className="inline-flex items-center gap-2">
+                            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-gold/60 bg-ivory p-0.5">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src="/images/astrology/lagna-glyph.png" alt="ลั" className="h-3.5 w-3.5 object-contain" />
+                            </span>
+                            {isEn ? "Ascendant" : "ลัคนา"}
+                          </span>
+                        </td>
                         <td className="py-2.5 pr-3">{isEn ? ZODIAC_SIGNS_META[result.natal.ascendant.sign_index].en : ZODIAC_SIGNS_META[result.natal.ascendant.sign_index].th}</td>
                         <td className="py-2.5 pr-3 font-mono">{result.natal.ascendant.dms.formatted}</td>
                         <td className="py-2.5 pr-3">{result.natal.ascendant.nakshatra_th} ({result.natal.ascendant.roek_th})</td>
@@ -638,7 +646,10 @@ export function ThaiAstrologyStudio({ locale = "th" }: { locale?: "th" | "en" })
                     {result.natal.planets.map((p) => (
                       <tr key={p.code} className="hover:bg-navy/40">
                         <td className="py-2.5 pr-3 font-medium">
-                          <span className="mr-1.5" style={{ color: PLANETS_META[p.code].color }}>
+                          <span
+                            className="mr-2 inline-block w-4 text-center text-base leading-none font-bold"
+                            style={{ color: PLANETS_META[p.code].color, fontFamily: "var(--font-charm), serif" }}
+                          >
                             {p.thai_numeral}
                           </span>
                           {isEn ? p.name_en : p.name_th}

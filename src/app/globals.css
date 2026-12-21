@@ -19,6 +19,8 @@
   --font-sans: var(--font-noto-thai), "Noto Sans Thai", system-ui, sans-serif;
   --font-heading: var(--font-ibm-thai), var(--font-noto-thai), sans-serif;
   --font-display: var(--font-cormorant), Georgia, serif;
+  --font-astro-numeral: var(--font-charm), serif;
+  --font-astro-label: var(--font-sarabun), "TH SarabunPSK", sans-serif;
 }
 
 @layer base {

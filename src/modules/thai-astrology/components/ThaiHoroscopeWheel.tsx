@@ -199,8 +199,8 @@ export function ThaiHoroscopeWheel({
         : null;
 
   const focusedPlanetCode: PlanetCode | null = selection.kind === "planet" ? selection.code : null;
-  const showPadaLines = showNakshatraPadas && (detailLevel !== "overview" || zoomPercent >= 115);
-  const showPadaNumbers = showNakshatraPadas && detailLevel !== "overview";
+  const showPadaLines = showNakshatraPadas;
+  const showPadaNumbers = showNakshatraPadas;
 
   return (
     <div
@@ -608,7 +608,10 @@ export function ThaiHoroscopeWheel({
                     {showPadaLines &&
                       [1, 2, 3, 4].map((pada) => {
                         const cellIndex = nak.index * 4 + (pada - 1);
-                        const navamsaLordDigit = NAVAMSA_LORD_DIGITS[cellIndex % 12];
+                        const navamsaSign = cellIndex % 12;
+                        const rasiSign = Math.floor(cellIndex / 9);
+                        const isVargottama = navamsaSign === rasiSign;
+                        const navamsaLordDigit = NAVAMSA_LORD_DIGITS[navamsaSign];
                         const pLon = startLon + ((pada - 1) * (360 / 108));
                         const pmLon = pLon + 360 / 216;
                         const a = polar(RADII.padaInner, pLon);
@@ -631,9 +634,9 @@ export function ThaiHoroscopeWheel({
                               <text
                                 x={mp.x}
                                 y={mp.y}
-                                fill="#D6B66C"
-                                fontSize={detailLevel === "close" ? 6.2 : 5.4}
-                                fontWeight={600}
+                                fill={isVargottama ? "#6FD195" : "#D6B66C"}
+                                fontSize={detailLevel === "close" ? 6.4 : 5.4}
+                                fontWeight={isVargottama ? 700 : 600}
                                 textAnchor="middle"
                                 dominantBaseline="middle"
                                 transform={`rotate(${tangentialTextRotation(pmLon)} ${mp.x} ${mp.y})`}

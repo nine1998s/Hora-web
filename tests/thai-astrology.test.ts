@@ -119,6 +119,8 @@ describe("ARMKANGHORA Thai Astrology Engine", () => {
 
   it("computes D3, D9, D10 divisional charts accurately", () => {
     expect(getNavamsaSign(0)).toBe(0); // Aries 0° -> Aries
+    expect(getNavamsaSign(3 + 19 / 60)).toBe(0); // Aries 3°19' -> Navamsa 1 (Aries)
+    expect(getNavamsaSign(3 + 20 / 60)).toBe(1); // Aries 3°20' -> Navamsa 2 (Taurus)
     expect(getNavamsaSign(30)).toBe(9); // Taurus 0° -> Capricorn
     expect(getDrekkanaSign(5)).toBe(0); // Aries 5° -> Aries
     expect(getDrekkanaSign(15)).toBe(4); // Aries 15° -> Leo

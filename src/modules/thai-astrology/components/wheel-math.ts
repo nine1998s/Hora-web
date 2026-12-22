@@ -15,21 +15,23 @@ export const ZOOM_STEP = 1.38;
 
 /** Concentric ring radii (in SVG viewBox units) */
 export const RADII = {
-  outerBezel: 332,
-  degreeOuter: 324,
-  degreeInner: 308,
-  zodiacOuter: 308,
-  zodiacInner: 262,
-  nakshatraOuter: 262,
-  nakshatraInner: 222,
-  padaInner: 206,
-  houseOuter: 206,
-  houseInner: 176,
-  transitOrbit: 162,
-  natalOrbit: 136,
-  aspectRing: 118,
-  hubOuter: 74,
-  hubInner: 58,
+  outerBezel: 334,
+  degreeOuter: 326,
+  degreeInner: 310,
+  zodiacOuter: 310,
+  zodiacInner: 268,
+  nakshatraOuter: 268,
+  nakshatraInner: 230,
+  padaInner: 214,
+  triyangOuter: 214,
+  triyangInner: 194,
+  houseOuter: 194,
+  houseInner: 170,
+  transitOrbit: 156,
+  natalOrbit: 132,
+  aspectRing: 114,
+  hubOuter: 72,
+  hubInner: 56,
 } as const;
 
 export type ZoomDetailLevel = "overview" | "medium" | "close";

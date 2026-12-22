@@ -22,24 +22,56 @@ export function getNakshatraInfo(siderealLon: number) {
 }
 
 /**
- * นวางค์จักร (D9 Navamsa) — Parashara / Standard Thai continuous 108-pada count from Aries (เมษ).
- * Fire signs start from Aries (0), Earth from Capricorn (9), Air from Libra (6), Water from Cancer (3).
- * Equivalently: floor(normalizeAngle360(lon) / (30/9)) % 12.
+ * นวางค์จักร (D9 Navamsa) — ARMKANGHORA exact integer-arcminute formula:
+ * Each zodiac sign (0..11) is divided into 9 Navamsas of 3°20' (200 arcminutes) each = 108 total.
+ * Half-open interval [start, end): e.g. Aries 3°19' -> Navamsa 1 (Aries), Aries 3°20' -> Navamsa 2 (Taurus).
  */
-export function getNavamsaSign(lon: number): number {
+export function getNavamsaInfo(lon: number): {
+  d1Sign: number;
+  navamsaNo: number; // 1..9
+  d9Sign: number; // 0..11
+} {
   const norm = normalizeAngle360(lon);
-  return Math.floor(norm / (30 / 9)) % 12;
+  // Add tiny 1e-6 arcmin guard so exact rational boundaries (e.g. 3 + 20/60) never fall to 199.9999999
+  const totalArcMin = Math.floor(norm * 60 + 1e-6) % 21600;
+  const d1Sign = Math.floor(totalArcMin / 1800) % 12;
+  const withinSignMin = totalArcMin % 1800; // degree * 60 + minute (0..1799)
+  const j = Math.floor(withinSignMin / 200); // 0..8
+  return {
+    d1Sign,
+    navamsaNo: j + 1,
+    d9Sign: (d1Sign * 9 + j) % 12,
+  };
+}
+
+export function getNavamsaSign(lon: number): number {
+  return getNavamsaInfo(lon).d9Sign;
 }
 
 /**
  * ตรียางค์จักร (D3 Drekkana) — Parashara / Standard Thai:
- * 0°–10° -> same sign (+0), 10°–20° -> 5th sign (+4), 20°–30° -> 9th sign (+8).
+ * Each sign is divided into 3 Triyangs of 10°00' (600 arcminutes) each = 36 total.
+ * 0°–9°59' -> same sign (+0), 10°–19°59' -> 5th sign (+4), 20°–29°59' -> 9th sign (+8).
  */
-export function getDrekkanaSign(lon: number): number {
+export function getDrekkanaInfo(lon: number): {
+  d1Sign: number;
+  triyangNo: number; // 1..3
+  d3Sign: number; // 0..11
+} {
   const norm = normalizeAngle360(lon);
-  const sign = Math.floor(norm / 30) % 12;
-  const part = Math.floor((norm % 30) / 10) % 3;
-  return (sign + part * 4) % 12;
+  const totalArcMin = Math.floor(norm * 60 + 1e-6) % 21600;
+  const d1Sign = Math.floor(totalArcMin / 1800) % 12;
+  const withinSignMin = totalArcMin % 1800;
+  const part = Math.floor(withinSignMin / 600) % 3;
+  return {
+    d1Sign,
+    triyangNo: part + 1,
+    d3Sign: (d1Sign + part * 4) % 12,
+  };
+}
+
+export function getDrekkanaSign(lon: number): number {
+  return getDrekkanaInfo(lon).d3Sign;
 }
 
 /**

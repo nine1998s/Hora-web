@@ -36,8 +36,24 @@ export type WheelTheme = "observatory" | "classic";
 const FONT_NUMERAL = "var(--font-charm), serif";
 const FONT_LABEL = "var(--font-sarabun), 'TH SarabunPSK', sans-serif";
 
-/** Traditional Thai Navamsa lord digits for the 12 signs (Aries=3..Pisces=5; Saturn=7 rules Aquarius) */
+/** Traditional Thai Navamsa/Triyang lord digits for the 12 signs (Aries=3..Pisces=5; Saturn=7 rules Aquarius) */
 const NAVAMSA_LORD_DIGITS = ["3", "6", "4", "2", "1", "4", "6", "3", "5", "7", "7", "5"] as const;
+
+/** Traditional Thai Poison Triyangs (ตรียางค์ลูกพิษ 12 ช่อง: นาค 4, ครุฑ 4, สุนัข 4) keyed by cellIndex (0..35) */
+const POISON_TRIYANG: Record<number, { label: string; color: string }> = {
+  0: { label: "นาค", color: "#FB7185" },   // เมษ T1
+  4: { label: "ครุฑ", color: "#FBBF24" },  // พฤษภ T2
+  8: { label: "สุนัข", color: "#C084FC" },  // เมถุน T3
+  11: { label: "สุนัข", color: "#C084FC" }, // กรกฎ T3
+  13: { label: "ครุฑ", color: "#FBBF24" }, // สิงห์ T2
+  15: { label: "นาค", color: "#FB7185" },  // กันย์ T1
+  19: { label: "ครุฑ", color: "#FBBF24" }, // ตุล T2
+  23: { label: "สุนัข", color: "#C084FC" }, // พิจิก T3
+  24: { label: "นาค", color: "#FB7185" },  // ธนู T1
+  29: { label: "สุนัข", color: "#C084FC" }, // มังกร T3
+  31: { label: "ครุฑ", color: "#FBBF24" }, // กุมภ์ T2
+  33: { label: "นาค", color: "#FB7185" },  // มีน T1
+};
 
 const ASPECT_COLORS: Record<AspectRecord["type"], string> = {
   conjunction: "#D6B66C",
@@ -647,6 +663,67 @@ export function ThaiHoroscopeWheel({
                           </g>
                         );
                       })}
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* LAYER 4B: 36-Cell Triyang / Drekkana Ring (วงตรียางค์ 36 ช่อง + ลูกพิษ นาค/ครุฑ/สุนัข) */}
+            <g id="layer-4b-triyang-ring">
+              <circle cx={CX} cy={CY} r={RADII.triyangInner} fill="none" stroke="#D6B66C" strokeWidth={0.95} strokeOpacity={0.65} />
+              {Array.from({ length: 36 }, (_, cellIdx) => {
+                const signIdx = Math.floor(cellIdx / 3);
+                const part = cellIdx % 3;
+                const d3Sign = (signIdx + part * 4) % 12;
+                const lordDigit = NAVAMSA_LORD_DIGITS[d3Sign];
+                const startLon = cellIdx * 10;
+                const midLon = startLon + 5;
+                const p1 = polar(RADII.triyangInner, startLon);
+                const p2 = polar(RADII.triyangOuter, startLon);
+                const rot = tangentialTextRotation(midLon);
+                const poison = POISON_TRIYANG[cellIdx];
+                const numPt = polar(
+                  poison ? (RADII.triyangInner + RADII.triyangOuter) / 2 + 3.2 : (RADII.triyangInner + RADII.triyangOuter) / 2,
+                  midLon
+                );
+                const poisonPt = polar((RADII.triyangInner + RADII.triyangOuter) / 2 - 4.5, midLon);
+                return (
+                  <g key={`tri-${cellIdx}`}>
+                    <line
+                      x1={p1.x}
+                      y1={p1.y}
+                      x2={p2.x}
+                      y2={p2.y}
+                      stroke="#D6B66C"
+                      strokeWidth={part === 0 ? 0.85 : 0.4}
+                      strokeOpacity={part === 0 ? 0.65 : 0.35}
+                    />
+                    <text
+                      x={numPt.x}
+                      y={numPt.y}
+                      fill={poison ? poison.color : "#E5DCC5"}
+                      fontSize={detailLevel === "close" ? 7.6 : 6.8}
+                      fontWeight={poison ? 700 : 600}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      transform={`rotate(${rot} ${numPt.x} ${numPt.y})`}
+                    >
+                      {lordDigit}
+                    </text>
+                    {poison && (
+                      <text
+                        x={poisonPt.x}
+                        y={poisonPt.y}
+                        fill={poison.color}
+                        fontSize={detailLevel === "close" ? 5.2 : 4.4}
+                        fontWeight={600}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        transform={`rotate(${rot} ${poisonPt.x} ${poisonPt.y})`}
+                      >
+                        {poison.label}
+                      </text>
+                    )}
                   </g>
                 );
               })}

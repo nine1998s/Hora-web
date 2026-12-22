@@ -273,7 +273,7 @@ export function ThaiHoroscopeWheel({
                 }}
                 className={`rounded-full px-2.5 py-1 font-medium transition-colors ${
                   wheelTheme === "classic"
-                    ? "bg-[#F2E6CC] text-[#7F1D1D]"
+                    ? "bg-gold text-navy"
                     : "text-muted hover:text-cream"
                 }`}
               >
@@ -801,7 +801,9 @@ export function ThaiHoroscopeWheel({
                 const meta = PLANETS_META[p.code];
                 const isSelected = focusedPlanetCode === p.code;
                 const pt = polar(RADII.natalOrbit, nm.displayLon);
-                const exactPt = polar(RADII.houseInner, nm.lon);
+                const housePt = polar(RADII.houseInner, nm.lon);
+                const padaBorderPt = polar(RADII.padaInner, nm.lon);
+                const padaTipPt = polar(RADII.padaInner + 5, nm.lon);
                 const degPt = polar(RADII.natalOrbit + 19, nm.displayLon);
                 return (
                   <g
@@ -821,17 +823,15 @@ export function ThaiHoroscopeWheel({
                     }}
                     className="cursor-pointer outline-none"
                   >
-                    {/* True longitude tick pointer on house ring */}
-                    <line
-                      x1={exactPt.x}
-                      y1={exactPt.y}
-                      x2={pt.x}
-                      y2={pt.y}
+                    {/* True longitude pointer extending cleanly to the Pada / Navamsa (1–4) ring */}
+                    <polyline
+                      points={`${pt.x.toFixed(2)},${pt.y.toFixed(2)} ${housePt.x.toFixed(2)},${housePt.y.toFixed(2)} ${padaTipPt.x.toFixed(2)},${padaTipPt.y.toFixed(2)}`}
+                      fill="none"
                       stroke={meta.color}
-                      strokeWidth={isSelected ? 1.4 : 0.7}
-                      strokeOpacity={isSelected ? 0.95 : 0.45}
+                      strokeWidth={isSelected ? 1.5 : 0.75}
+                      strokeOpacity={isSelected ? 0.95 : 0.52}
                     />
-                    <circle cx={exactPt.x} cy={exactPt.y} r={2} fill={meta.color} />
+                    <circle cx={padaBorderPt.x} cy={padaBorderPt.y} r={isSelected ? 2.6 : 1.9} fill={meta.color} />
                     {/* Medallion */}
                     <circle
                       cx={pt.x}
@@ -897,7 +897,8 @@ export function ThaiHoroscopeWheel({
                 >
                   {(() => {
                     const pIn = polar(RADII.hubOuter, ascEffectiveLon);
-                    const pOut = polar(RADII.houseInner, ascEffectiveLon);
+                    const pPada = polar(RADII.padaInner, ascEffectiveLon);
+                    const pOut = polar(RADII.padaInner + 6, ascEffectiveLon);
                     const badge = polar(RADII.natalOrbit - 26, ascEffectiveLon);
                     return (
                       <>
@@ -908,9 +909,10 @@ export function ThaiHoroscopeWheel({
                           y2={pOut.y}
                           stroke="#F0D898"
                           strokeWidth={1.8}
-                          strokeOpacity={0.9}
+                          strokeOpacity={0.92}
                           filter="url(#softGoldGlow)"
                         />
+                        <circle cx={pPada.x} cy={pPada.y} r={2.8} fill="#F0D898" filter="url(#softGoldGlow)" />
                         <circle
                           cx={badge.x}
                           cy={badge.y}

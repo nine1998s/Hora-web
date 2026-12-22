@@ -59,7 +59,7 @@ export function Navbar({ locale = "th" }: { locale?: Locale }) {
         <Link
           href={localePath(locale, "/")}
           className="group flex shrink-0 items-center gap-3 rounded-lg py-1"
-          aria-label={`${BRAND.nameEn} ${BRAND.nameTh}`}
+          aria-label={`${BRAND.nameEn} ${locale === "en" ? "Thai Astrology" : "โหราศาสตร์ไทย"}`}
         >
           <BrandMark className="h-9 w-9 transition-transform duration-500 group-hover:rotate-12" />
           <div className="flex flex-col leading-none">
@@ -70,7 +70,7 @@ export function Navbar({ locale = "th" }: { locale?: Locale }) {
               {BRAND.nameEn}
             </span>
             <span className="mt-1 text-xs font-medium tracking-[0.16em] text-gold">
-              {BRAND.nameTh}
+              {locale === "en" ? "THAI ASTROLOGY" : "โหราศาสตร์ไทย"}
             </span>
           </div>
         </Link>

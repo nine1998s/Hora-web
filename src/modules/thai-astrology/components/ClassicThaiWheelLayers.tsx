@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
-import { HOUSES_META, ZODIAC_SIGNS_META } from "../constants";
+import { HOUSES_META, PLANETS_META, ZODIAC_SIGNS_META } from "../constants";
 import type { ChartSnapshot, PlanetCode, PlanetPosition } from "../types";
 import { CX, CY, WHEEL_SIZE, describeSectorPath, polar, tangentialTextRotation } from "./wheel-math";
 import type { WheelSelection } from "./WheelInspectorPanel";
 import type { WheelMode } from "./ThaiHoroscopeWheel";
 
+/** Preserve authentic Thai typography: Charm Bold (700) for numerals, TH SarabunPSK / Sarabun for labels */
 const FONT_NUMERAL = "var(--font-charm), serif";
 const FONT_LABEL = "var(--font-sarabun), 'TH SarabunPSK', sans-serif";
 
@@ -17,9 +18,25 @@ const HALF = 60;
 const S = Math.sqrt(R_RING_IN * R_RING_IN - HALF * HALF);
 const D = R_RING_IN / Math.SQRT2;
 
-const CRIMSON = "#9E2A2B";
-const CRIMSON_DEEP = "#7F1D1D";
-const INK = "#1C1917";
+/** Celestial Midnight Navy & Champagne Gold palette harmonized with the Observatory */
+const GOLD_BRIGHT = "#F0D898";
+const GOLD = "#D6B66C";
+const GOLD_MUTED = "#B89554";
+const IVORY = "#FFF8E7";
+
+/** Subtle deterministic starfield matching the celestial observatory */
+const CLASSIC_STARS = Array.from({ length: 56 }, (_, i) => {
+  const s1 = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+  const s2 = Math.sin(i * 269.5 + 183.3) * 43758.5453;
+  const s3 = Math.sin(i * 419.2 + 74.7) * 43758.5453;
+  const f = (n: number) => n - Math.floor(n);
+  return {
+    x: f(s1) * WHEEL_SIZE,
+    y: f(s2) * WHEEL_SIZE,
+    r: 0.6 + f(s3) * 1.35,
+    o: 0.16 + f(s1 + s2) * 0.42,
+  };
+});
 
 interface Pt {
   x: number;
@@ -140,31 +157,46 @@ export function ClassicThaiWheelLayers({
   return (
     <>
       <defs>
-        <radialGradient id="classicParchment" cx="50%" cy="46%" r="54%">
-          <stop offset="0%" stopColor="#FBF4E4" />
-          <stop offset="70%" stopColor="#F2E6CC" />
-          <stop offset="100%" stopColor="#E4D2AF" />
+        <radialGradient id="classicCelestialBg" cx="50%" cy="48%" r="56%">
+          <stop offset="0%" stopColor="#1B2B4B" />
+          <stop offset="58%" stopColor="#111A30" />
+          <stop offset="100%" stopColor="#0A1020" />
         </radialGradient>
-        <radialGradient id="classicActiveCell" cx="50%" cy="50%" r="65%">
-          <stop offset="0%" stopColor="#F2D785" />
-          <stop offset="100%" stopColor="#DFB756" />
+        <radialGradient id="classicDiscBg" cx="50%" cy="46%" r="54%">
+          <stop offset="0%" stopColor="#1A2847" />
+          <stop offset="70%" stopColor="#121C34" />
+          <stop offset="100%" stopColor="#0D1528" />
+        </radialGradient>
+        <radialGradient id="classicActiveCelestial" cx="50%" cy="50%" r="65%">
+          <stop offset="0%" stopColor="#D6B66C" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#B89554" stopOpacity="0.09" />
+        </radialGradient>
+        <radialGradient id="classicHubBg" cx="50%" cy="45%" r="60%">
+          <stop offset="0%" stopColor="#1E2F52" />
+          <stop offset="100%" stopColor="#0E172B" />
         </radialGradient>
       </defs>
 
-      {/* Dark matte framing backdrop like reference image 4 */}
-      <rect width={WHEEL_SIZE} height={WHEEL_SIZE} fill="#12141A" />
+      {/* Celestial starry midnight navy backdrop */}
+      <rect width={WHEEL_SIZE} height={WHEEL_SIZE} fill="url(#classicCelestialBg)" />
+      <circle cx={CX} cy={CY} r={366} fill="none" stroke={GOLD} strokeOpacity={0.08} strokeWidth={1} />
+      <circle cx={CX} cy={CY} r={352} fill="none" stroke="#7CC4FA" strokeOpacity={0.09} strokeWidth={0.8} strokeDasharray="2 6" />
+      {CLASSIC_STARS.map((st, i) => (
+        <circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#F5F0E6" opacity={st.o} />
+      ))}
 
-      {/* Outer parchment circle & crimson rims */}
-      <circle cx={CX} cy={CY} r={R_OUTER + 6} fill="#1F1915" stroke="#B89554" strokeWidth={1.5} strokeOpacity={0.65} />
-      <circle cx={CX} cy={CY} r={R_OUTER} fill="url(#classicParchment)" stroke={CRIMSON} strokeWidth={2.5} />
+      {/* Outer celestial bezel & champagne gold rims */}
+      <circle cx={CX} cy={CY} r={R_OUTER + 5} fill="#0B1222" stroke={GOLD_MUTED} strokeWidth={1.4} strokeOpacity={0.75} />
+      <circle cx={CX} cy={CY} r={R_OUTER} fill="url(#classicDiscBg)" stroke="url(#goldBezel)" strokeWidth={2.6} />
 
-      {/* Outer ring: 12 zodiac + house label segments */}
+      {/* Outer ring: 12 zodiac + house label segments (TH Sarabun) */}
       <g id="classic-outer-ring" style={{ fontFamily: FONT_LABEL }}>
         {ZODIAC_SIGNS_META.map((sign) => {
           const start = sign.index * 30;
           const end = start + 30;
           const mid = start + 15;
           const isSel = focusedSignIndex === sign.index;
+          const isAsc = ascSign === sign.index;
           const houseNum = ascSign !== null ? ((sign.index - ascSign + 12) % 12) + 1 : null;
           const labelPt = polar((R_RING_OUT + R_OUTER) / 2 + 5, mid);
           const subPt = polar((R_RING_OUT + R_OUTER) / 2 - 11, mid);
@@ -188,14 +220,16 @@ export function ClassicThaiWheelLayers({
             >
               <path
                 d={describeSectorPath(R_RING_OUT, R_OUTER, start, end)}
-                fill={isSel ? "url(#classicActiveCell)" : "transparent"}
-                stroke={CRIMSON}
-                strokeWidth={1.5}
+                fill={isSel ? "url(#classicActiveCelestial)" : isAsc ? "rgba(214,182,108,0.10)" : "#131F3A"}
+                fillOpacity={isSel ? 1 : 0.72}
+                stroke={GOLD}
+                strokeWidth={isSel ? 1.6 : 1.0}
+                strokeOpacity={isSel ? 0.95 : 0.55}
               />
               <text
                 x={labelPt.x}
                 y={labelPt.y}
-                fill={CRIMSON_DEEP}
+                fill={isSel || isAsc ? GOLD_BRIGHT : IVORY}
                 fontSize={14}
                 fontWeight={700}
                 textAnchor="middle"
@@ -209,12 +243,13 @@ export function ClassicThaiWheelLayers({
                 <text
                   x={subPt.x}
                   y={subPt.y}
-                  fill="#6E3B36"
+                  fill={isSel ? IVORY : GOLD}
                   fontSize={10.5}
                   fontWeight={400}
                   textAnchor="middle"
                   dominantBaseline="middle"
                   transform={`rotate(${rot} ${subPt.x} ${subPt.y})`}
+                  opacity={0.85}
                   pointerEvents="none"
                 >
                   {HOUSES_META[houseNum - 1].th}
@@ -225,9 +260,9 @@ export function ClassicThaiWheelLayers({
         })}
       </g>
 
-      {/* Double inner crimson ring border */}
-      <circle cx={CX} cy={CY} r={R_RING_OUT} fill="none" stroke={CRIMSON} strokeWidth={2.2} />
-      <circle cx={CX} cy={CY} r={R_RING_IN} fill="url(#classicParchment)" stroke={CRIMSON} strokeWidth={1.6} />
+      {/* Double inner champagne gold ring border */}
+      <circle cx={CX} cy={CY} r={R_RING_OUT} fill="none" stroke="url(#goldBezel)" strokeWidth={2.0} />
+      <circle cx={CX} cy={CY} r={R_RING_IN} fill="url(#classicDiscBg)" stroke={GOLD} strokeWidth={1.3} strokeOpacity={0.85} />
 
       {/* 12 Traditional Thai Square-in-Circle Cells */}
       <g id="classic-12-cells">
@@ -238,7 +273,7 @@ export function ClassicThaiWheelLayers({
           const transits = transitBySign[sign.index];
           const center = CELL_CENTERS[sign.index];
 
-          // Build clean 2-column grid of items inside the cell (custom red ลั + Charm Bold planets)
+          // Build clean 2-column grid of items inside the cell (custom ลั + Charm Bold planets)
           const totalItems = (isAsc ? 1 : 0) + planets.length;
           const cols = totalItems <= 2 ? totalItems : totalItems <= 4 ? 2 : 3;
           const rows = Math.max(1, Math.ceil(totalItems / Math.max(1, cols)));
@@ -247,9 +282,10 @@ export function ClassicThaiWheelLayers({
             <g key={`c-cell-${sign.index}`}>
               <path
                 d={classicCellPath(sign.index)}
-                fill={isSel ? "url(#classicActiveCell)" : "transparent"}
-                stroke={CRIMSON}
-                strokeWidth={1.9}
+                fill={isSel ? "url(#classicActiveCelestial)" : isAsc ? "rgba(214,182,108,0.06)" : "transparent"}
+                stroke={GOLD}
+                strokeWidth={isSel ? 2.1 : 1.35}
+                strokeOpacity={isSel ? 0.95 : 0.62}
                 data-wheel-interactive="true"
                 role="button"
                 tabIndex={0}
@@ -264,13 +300,13 @@ export function ClassicThaiWheelLayers({
                 className="cursor-pointer outline-none"
               />
 
-              {/* Custom Crimson ลั glyph */}
+              {/* Custom Crimson ลั glyph on refined warm-ivory celestial medallion */}
               {isAsc && (() => {
                 const idx = 0;
                 const col = idx % cols;
                 const row = Math.floor(idx / cols);
-                const x = center.x + (col - (cols - 1) / 2) * 32;
-                const y = center.y + (row - (rows - 1) / 2) * 34;
+                const x = center.x + (col - (cols - 1) / 2) * 34;
+                const y = center.y + (row - (rows - 1) / 2) * 36;
                 return (
                   <g
                     data-wheel-interactive="true"
@@ -283,26 +319,36 @@ export function ClassicThaiWheelLayers({
                     }}
                     className="cursor-pointer outline-none"
                   >
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={16}
+                      fill="#F5F0E6"
+                      stroke={GOLD}
+                      strokeWidth={1.6}
+                      filter="url(#softGoldGlow)"
+                    />
                     <image
                       href="/images/astrology/lagna-glyph.png"
-                      x={x - 16}
-                      y={y - 16}
-                      width={32}
-                      height={32}
+                      x={x - 11.5}
+                      y={y - 11.5}
+                      width={23}
+                      height={23}
                       preserveAspectRatio="xMidYMid meet"
                     />
                   </g>
                 );
               })()}
 
-              {/* Natal planets in Charm Bold (700) charcoal ink */}
+              {/* Natal planets in Charm Bold (700) luminous celestial style */}
               {planets.map((p, pIdx) => {
                 const idx = (isAsc ? 1 : 0) + pIdx;
                 const col = idx % cols;
                 const row = Math.floor(idx / cols);
-                const x = center.x + (col - (cols - 1) / 2) * 32;
-                const y = center.y + (row - (rows - 1) / 2) * 34;
+                const x = center.x + (col - (cols - 1) / 2) * 34;
+                const y = center.y + (row - (rows - 1) / 2) * 36;
                 const isFocused = focusedPlanetCode === p.code;
+                const meta = PLANETS_META[p.code];
                 return (
                   <g
                     key={p.code}
@@ -318,12 +364,20 @@ export function ClassicThaiWheelLayers({
                     className="cursor-pointer outline-none"
                   >
                     {isFocused && (
-                      <circle cx={x} cy={y} r={17} fill="rgba(158,42,43,0.16)" stroke={CRIMSON} strokeWidth={1.6} />
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r={17}
+                        fill="rgba(214,182,108,0.22)"
+                        stroke={meta.color}
+                        strokeWidth={1.6}
+                        filter="url(#softGoldGlow)"
+                      />
                     )}
                     <text
                       x={x}
                       y={y + 2}
-                      fill={isFocused ? CRIMSON_DEEP : INK}
+                      fill={isFocused ? GOLD_BRIGHT : IVORY}
                       fontFamily={FONT_NUMERAL}
                       fontSize={totalItems > 4 ? 23 : 28}
                       fontWeight={700}
@@ -336,9 +390,9 @@ export function ClassicThaiWheelLayers({
                       <text
                         x={x + 12}
                         y={y - 10}
-                        fill={CRIMSON}
+                        fill="#F59E0B"
                         fontFamily={FONT_LABEL}
-                        fontSize={9}
+                        fontSize={9.5}
                         fontWeight={700}
                       >
                         พ
@@ -348,12 +402,12 @@ export function ClassicThaiWheelLayers({
                 );
               })}
 
-              {/* Optional Transit planets in royal ink blue */}
+              {/* Optional Transit planets in celestial sky blue */}
               {transits.length > 0 && (
                 <text
                   x={center.x}
-                  y={center.y + (rows * 17) + 14}
-                  fill="#1E4E8C"
+                  y={center.y + rows * 17 + 14}
+                  fill="#7CC4FA"
                   fontFamily={FONT_NUMERAL}
                   fontSize={16}
                   fontWeight={700}
@@ -369,24 +423,34 @@ export function ClassicThaiWheelLayers({
         })}
       </g>
 
-      {/* Center Square (TH SarabunPSK Bold style, just like image 4) */}
+      {/* Center Square (TH SarabunPSK Bold in Midnight Navy & Champagne Gold) */}
       <g id="classic-center-square" style={{ fontFamily: FONT_LABEL }}>
         <rect
           x={CX - HALF}
           y={CY - HALF}
           width={HALF * 2}
           height={HALF * 2}
-          fill="#EFE0BE"
-          stroke={CRIMSON}
-          strokeWidth={2.2}
+          fill="url(#classicHubBg)"
+          stroke="url(#goldBezel)"
+          strokeWidth={2.4}
         />
-        <text x={CX} y={CY - 22} fill={CRIMSON_DEEP} fontSize={15} fontWeight={700} textAnchor="middle">
+        <rect
+          x={CX - HALF + 5}
+          y={CY - HALF + 5}
+          width={HALF * 2 - 10}
+          height={HALF * 2 - 10}
+          fill="none"
+          stroke={GOLD}
+          strokeWidth={0.8}
+          strokeOpacity={0.45}
+        />
+        <text x={CX} y={CY - 22} fill={GOLD} fontSize={14} fontWeight={700} textAnchor="middle">
           {modeLabel}
         </text>
-        <text x={CX} y={CY + 4} fill={CRIMSON_DEEP} fontSize={20} fontWeight={700} textAnchor="middle">
+        <text x={CX} y={CY + 4} fill={IVORY} fontSize={20} fontWeight={700} textAnchor="middle">
           {asc ? asc.dms.short : "—"}
         </text>
-        <text x={CX} y={CY + 28} fill={CRIMSON_DEEP} fontSize={14} fontWeight={700} textAnchor="middle">
+        <text x={CX} y={CY + 28} fill="#C9B990" fontSize={13} fontWeight={700} textAnchor="middle">
           {asc
             ? isEn
               ? ZODIAC_SIGNS_META[asc.sign_index].en

@@ -36,6 +36,9 @@ export type WheelTheme = "observatory" | "classic";
 const FONT_NUMERAL = "var(--font-charm), serif";
 const FONT_LABEL = "var(--font-sarabun), 'TH SarabunPSK', sans-serif";
 
+/** Traditional Thai Navamsa lord digits for the 12 signs (Aries=3..Pisces=5; Saturn=7 rules Aquarius) */
+const NAVAMSA_LORD_DIGITS = ["3", "6", "4", "2", "1", "4", "6", "3", "5", "7", "7", "5"] as const;
+
 const ASPECT_COLORS: Record<AspectRecord["type"], string> = {
   conjunction: "#D6B66C",
   opposition: "#E87A5D",
@@ -196,8 +199,8 @@ export function ThaiHoroscopeWheel({
         : null;
 
   const focusedPlanetCode: PlanetCode | null = selection.kind === "planet" ? selection.code : null;
-  const showPadaLines = showNakshatraPadas && (detailLevel !== "overview" || zoomPercent >= 120);
-  const showPadaNumbers = showNakshatraPadas && detailLevel === "close";
+  const showPadaLines = showNakshatraPadas && (detailLevel !== "overview" || zoomPercent >= 115);
+  const showPadaNumbers = showNakshatraPadas && detailLevel !== "overview";
 
   return (
     <div
@@ -315,7 +318,7 @@ export function ThaiHoroscopeWheel({
             <button
               type="button"
               onClick={() => setShowNakshatraPadas((v) => !v)}
-              aria-label={isEn ? "Toggle nakshatra pada divisions" : "เปิด/ปิดเส้นแบ่งบาทฤกษ์"}
+              aria-label={isEn ? "Toggle navamsa divisions" : "เปิด/ปิดเส้นแบ่งนวางค์"}
               aria-pressed={showNakshatraPadas}
               className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] transition-colors ${
                 showNakshatraPadas
@@ -324,7 +327,7 @@ export function ThaiHoroscopeWheel({
               }`}
             >
               <Sparkles className="h-3 w-3" />
-              <span className="hidden sm:inline">{isEn ? "Pada" : "บาทฤกษ์"}</span>
+              <span className="hidden sm:inline">{isEn ? "Navamsa" : "นวางค์"}</span>
             </button>
           </div>
         </div>
@@ -601,9 +604,11 @@ export function ThaiHoroscopeWheel({
                         {nak.roek_th}
                       </text>
                     )}
-                    {/* 4 Pada subdivisions (adaptive visibility) */}
+                    {/* 4 Navamsa/Pada subdivisions per Nakshatra (108 Navamsas total, labeled with Thai Navamsa lord 1–7) */}
                     {showPadaLines &&
                       [1, 2, 3, 4].map((pada) => {
+                        const cellIndex = nak.index * 4 + (pada - 1);
+                        const navamsaLordDigit = NAVAMSA_LORD_DIGITS[cellIndex % 12];
                         const pLon = startLon + ((pada - 1) * (360 / 108));
                         const pmLon = pLon + 360 / 216;
                         const a = polar(RADII.padaInner, pLon);
@@ -627,12 +632,13 @@ export function ThaiHoroscopeWheel({
                                 x={mp.x}
                                 y={mp.y}
                                 fill="#D6B66C"
-                                fontSize={5.5}
+                                fontSize={detailLevel === "close" ? 6.2 : 5.4}
+                                fontWeight={600}
                                 textAnchor="middle"
                                 dominantBaseline="middle"
                                 transform={`rotate(${tangentialTextRotation(pmLon)} ${mp.x} ${mp.y})`}
                               >
-                                {pada}
+                                {navamsaLordDigit}
                               </text>
                             )}
                           </g>

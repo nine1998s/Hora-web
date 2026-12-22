@@ -189,7 +189,7 @@ export function calculateThaiAstrology(req: ThaiAstrologyRequest): ThaiAstrology
 
   const coordConv =
     config.method === "suriyayatra"
-      ? "Classical Thai Suriyayatra sidereal (Chulasakarat epoch JD 1954168.050762, mean + manda)"
+      ? "Classical Thai Suriyayatra & Manat (คัมภีร์สุริยยาตร์ จ.ศ. หรคุณ, Bangkok LMT +06:42:04)"
       : config.ayanamsa === "tropical"
         ? "Apparent geocentric true ecliptic of date (Tropical)"
         : `Apparent geocentric true ecliptic of date minus ${config.ayanamsa} Ayanamsa (Sidereal)`;

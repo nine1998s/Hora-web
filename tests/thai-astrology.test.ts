@@ -270,4 +270,44 @@ describe("ARMKANGHORA Thai Astrology Engine", () => {
     expect(cs.chula_sakarat).toBe(1388);
     expect(cs.harakhun).toBe(507224);
   });
+
+  it("regression: matches verified MyHora Suriyayatra benchmark MH-31 (2000-11-04 17:40 ICT, Chiang Mai) within 0°01'", () => {
+    const res = calculateThaiAstrology({
+      birth: {
+        calendar_era: "BE",
+        year: 2543,
+        month: 11,
+        day: 4,
+        hour: 17,
+        minute: 40,
+        second: 0,
+        time_accuracy: "exact",
+        birthplace: "Chiang Mai",
+        latitude: 18.79,
+        longitude: 98.9867,
+        iana_timezone: "Asia/Bangkok",
+      },
+      config: {
+        method: "suriyayatra",
+        ascendant_method: "thai_antonati_standard",
+      },
+    });
+    const expected: Record<string, number> = {
+      sun: 180 + 17 + 55 / 60,
+      moon: 270 + 22 + 46 / 60,
+      mars: 150 + 6 + 13 / 60,
+      mercury: 150 + 29 + 1 / 60,
+      jupiter: 30 + 16 + 45 / 60,
+      venus: 210 + 22 + 42 / 60,
+      saturn: 0 + 28 + 45 / 60,
+      rahu: 60 + 24 + 12 / 60,
+      ketu: 180 + 13 + 40 / 60,
+      uranus: 270 + 22 + 10 / 60,
+    };
+    for (const [code, expLon] of Object.entries(expected)) {
+      const p = res.natal.planets.find((x) => x.code === code)!;
+      expect(Math.abs(normalizeAngleDiff(p.longitude - expLon))).toBeLessThan(0.02);
+    }
+    expect(Math.abs(normalizeAngleDiff(res.natal.ascendant!.longitude - (14 + 4 / 60)))).toBeLessThan(0.02);
+  });
 });

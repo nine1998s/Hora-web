@@ -28,5 +28,29 @@
   { "case_id": "MH-27", "category": "ayanamsa_kp", "birth": { "calendar_era": "CE", "year": 1995, "month": 5, "day": 15, "hour": 9, "minute": 30, "second": 0, "time_accuracy": "exact", "birthplace": "Bangkok", "latitude": 13.7563, "longitude": 100.5018, "iana_timezone": "Asia/Bangkok" }, "config": { "method": "nirayana", "ayanamsa": "krishnamurti", "ascendant_method": "astronomical_sidereal" }, "myhora_settings": { "method": "nirayana", "ayanamsa": "krishnamurti" }, "myhora_output": null, "capture_date": null, "evidence": "KP ayanamsa" },
   { "case_id": "MH-28", "category": "transit_same_day", "birth": { "calendar_era": "CE", "year": 1995, "month": 5, "day": 15, "hour": 9, "minute": 30, "second": 0, "time_accuracy": "exact", "birthplace": "Bangkok", "latitude": 13.7563, "longitude": 100.5018, "iana_timezone": "Asia/Bangkok" }, "transit": { "calendar_era": "CE", "year": 1995, "month": 5, "day": 15, "hour": 9, "minute": 30, "second": 0, "location_label": "Bangkok", "latitude": 13.7563, "longitude": 100.5018, "iana_timezone": "Asia/Bangkok" }, "config": { "method": "nirayana", "ayanamsa": "lahiri", "ascendant_method": "astronomical_sidereal" }, "myhora_settings": { "method": "nirayana", "ayanamsa": "lahiri" }, "myhora_output": null, "capture_date": null, "evidence": "Same-day transit" },
   { "case_id": "MH-29", "category": "transit_historical", "birth": { "calendar_era": "CE", "year": 1995, "month": 5, "day": 15, "hour": 9, "minute": 30, "second": 0, "time_accuracy": "exact", "birthplace": "Bangkok", "latitude": 13.7563, "longitude": 100.5018, "iana_timezone": "Asia/Bangkok" }, "transit": { "calendar_era": "CE", "year": 2020, "month": 12, "day": 21, "hour": 18, "minute": 0, "second": 0, "location_label": "Bangkok", "latitude": 13.7563, "longitude": 100.5018, "iana_timezone": "Asia/Bangkok" }, "config": { "method": "nirayana", "ayanamsa": "lahiri", "ascendant_method": "astronomical_sidereal" }, "myhora_settings": { "method": "nirayana", "ayanamsa": "lahiri" }, "myhora_output": null, "capture_date": null, "evidence": "Great conjunction 2020 transit" },
-  { "case_id": "MH-30", "category": "transit_future", "birth": { "calendar_era": "CE", "year": 1995, "month": 5, "day": 15, "hour": 9, "minute": 30, "second": 0, "time_accuracy": "exact", "birthplace": "Bangkok", "latitude": 13.7563, "longitude": 100.5018, "iana_timezone": "Asia/Bangkok" }, "transit": { "calendar_era": "CE", "year": 2030, "month": 4, "day": 15, "hour": 12, "minute": 0, "second": 0, "location_label": "Bangkok", "latitude": 13.7563, "longitude": 100.5018, "iana_timezone": "Asia/Bangkok" }, "config": { "method": "nirayana", "ayanamsa": "lahiri", "ascendant_method": "astronomical_sidereal" }, "myhora_settings": { "method": "nirayana", "ayanamsa": "lahiri" }, "myhora_output": null, "capture_date": null, "evidence": "Future transit 2030" }
+  { "case_id": "MH-30", "category": "transit_future", "birth": { "calendar_era": "CE", "year": 1995, "month": 5, "day": 15, "hour": 9, "minute": 30, "second": 0, "time_accuracy": "exact", "birthplace": "Bangkok", "latitude": 13.7563, "longitude": 100.5018, "iana_timezone": "Asia/Bangkok" }, "transit": { "calendar_era": "CE", "year": 2030, "month": 4, "day": 15, "hour": 12, "minute": 0, "second": 0, "location_label": "Bangkok", "latitude": 13.7563, "longitude": 100.5018, "iana_timezone": "Asia/Bangkok" }, "config": { "method": "nirayana", "ayanamsa": "lahiri", "ascendant_method": "astronomical_sidereal" }, "myhora_settings": { "method": "nirayana", "ayanamsa": "lahiri" }, "myhora_output": null, "capture_date": null, "evidence": "Future transit 2030" },
+  {
+    "case_id": "MH-31",
+    "category": "suriyayatra_verified_capture",
+    "birth": { "calendar_era": "BE", "year": 2543, "month": 11, "day": 4, "hour": 17, "minute": 40, "second": 0, "time_accuracy": "exact", "birthplace": "Chiang Mai", "latitude": 18.79, "longitude": 98.9867, "iana_timezone": "Asia/Bangkok" },
+    "config": { "method": "suriyayatra", "ayanamsa": "lahiri", "ascendant_method": "thai_antonati_standard", "planet_set": "thai_traditional_10" },
+    "myhora_settings": { "method": "suriyayatra", "ascendant_method": "thai_antonati_standard" },
+    "myhora_output": {
+      "ascendant": 14.066667,
+      "planets": {
+        "sun": 197.916667,
+        "moon": 292.766667,
+        "mars": 156.216667,
+        "mercury": 179.016667,
+        "jupiter": 46.75,
+        "venus": 232.7,
+        "saturn": 28.75,
+        "rahu": 84.2,
+        "ketu": 193.666667,
+        "uranus": 292.166667
+      }
+    },
+    "capture_date": "2026-12-22",
+    "evidence": "User-provided MyHora Suriyayatra capture via ChatGPT comparison table (2000-11-04 17:40 Chiang Mai)"
+  }
 ]

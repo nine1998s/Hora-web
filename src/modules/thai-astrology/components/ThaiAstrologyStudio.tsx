@@ -684,6 +684,7 @@ export function ThaiAstrologyStudio({ locale = "th" }: { locale?: "th" | "en" })
                 natal={result.natal}
                 transit={result.transit}
                 aspects={result.techniques.aspects}
+                method={result.config.method}
                 mode={visualTab}
                 locale={locale}
                 showTransit={showTransitRing}

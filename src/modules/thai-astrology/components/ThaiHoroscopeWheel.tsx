@@ -80,6 +80,7 @@ export function ThaiHoroscopeWheel({
   natal,
   transit,
   aspects = [],
+  method = "nirayana",
   mode = "rasi",
   locale = "th",
   showTransit = true,
@@ -87,6 +88,7 @@ export function ThaiHoroscopeWheel({
   natal: ChartSnapshot;
   transit: ChartSnapshot | null;
   aspects?: AspectRecord[];
+  method?: "nirayana" | "suriyayatra";
   mode?: WheelMode;
   locale?: "th" | "en";
   showTransit?: boolean;
@@ -982,6 +984,7 @@ export function ThaiHoroscopeWheel({
           natal={natal}
           aspects={aspects}
           selection={selection}
+          method={method}
           onSelect={handleSelect}
           onReset={handleReset}
           locale={locale}

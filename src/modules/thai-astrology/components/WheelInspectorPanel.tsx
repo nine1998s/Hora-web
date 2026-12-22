@@ -15,6 +15,7 @@ export function WheelInspectorPanel({
   natal,
   aspects,
   selection,
+  method = "nirayana",
   onSelect,
   onReset,
   locale = "th",
@@ -22,6 +23,7 @@ export function WheelInspectorPanel({
   natal: ChartSnapshot;
   aspects: AspectRecord[];
   selection: WheelSelection;
+  method?: "nirayana" | "suriyayatra";
   onSelect: (next: WheelSelection) => void;
   onReset: () => void;
   locale?: "th" | "en";
@@ -104,9 +106,11 @@ export function WheelInspectorPanel({
         </div>
         <div className="space-y-1 border-t border-gold/15 pt-3 font-mono text-[10px] text-muted">
           <div className="flex justify-between">
-            <span>AYANAMSA</span>
+            <span>{method === "suriyayatra" ? "CALENDAR" : "AYANAMSA"}</span>
             <span className="text-gold/90">
-              {natal.ayanamsa_code.toUpperCase()} ({natal.ayanamsa_deg.toFixed(4)}°)
+              {method === "suriyayatra"
+                ? "SURIYAYATRA (สุริยยาตร์)"
+                : `${natal.ayanamsa_code.toUpperCase()} (${natal.ayanamsa_deg.toFixed(4)}°)`}
             </span>
           </div>
           <div className="flex justify-between">

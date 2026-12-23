@@ -22,6 +22,7 @@ import {
   RADII,
   WHEEL_SIZE,
   describeSectorPath,
+  isTangentialFlipped,
   polar,
   spreadAngularItems,
   tangentialTextRotation,
@@ -477,8 +478,10 @@ export function ThaiHoroscopeWheel({
                 const isSelected = focusedSignIndex === sign.index;
                 const isAscSign = ascSign === sign.index;
                 const rot = tangentialTextRotation(mid);
-                const thPt = polar(RADII.zodiacInner + 28, mid);
-                const enPt = polar(RADII.zodiacInner + 12, mid);
+                const flipDir = isTangentialFlipped(mid) ? -1 : 1;
+                const zMid = (RADII.zodiacInner + RADII.zodiacOuter) / 2;
+                const thPt = polar(zMid + 7 * flipDir, mid);
+                const enPt = polar(zMid - 8 * flipDir, mid);
                 const bIn = polar(RADII.hubOuter, start);
                 const bOut = polar(RADII.zodiacOuter, start);
                 return (
@@ -567,9 +570,11 @@ export function ThaiHoroscopeWheel({
                 const p1 = polar(RADII.padaInner, startLon);
                 const p2 = polar(RADII.nakshatraOuter, startLon);
                 const rot = tangentialTextRotation(midLon);
-                const numPt = polar(RADII.nakshatraInner + 28, midLon);
-                const namePt = polar(RADII.nakshatraInner + 15, midLon);
-                const roekPt = polar(RADII.nakshatraInner + 6, midLon);
+                const flipDir = isTangentialFlipped(midLon) ? -1 : 1;
+                const nMid = (RADII.nakshatraInner + RADII.nakshatraOuter) / 2;
+                const numPt = polar(nMid + 11 * flipDir, midLon);
+                const namePt = polar(nMid - 1 * flipDir, midLon);
+                const roekPt = polar(nMid - 11 * flipDir, midLon);
                 return (
                   <g key={nak.index}>
                     <line
@@ -681,12 +686,11 @@ export function ThaiHoroscopeWheel({
                 const p1 = polar(RADII.triyangInner, startLon);
                 const p2 = polar(RADII.triyangOuter, startLon);
                 const rot = tangentialTextRotation(midLon);
+                const flipDir = isTangentialFlipped(midLon) ? -1 : 1;
                 const poison = POISON_TRIYANG[cellIdx];
-                const numPt = polar(
-                  poison ? (RADII.triyangInner + RADII.triyangOuter) / 2 + 3.2 : (RADII.triyangInner + RADII.triyangOuter) / 2,
-                  midLon
-                );
-                const poisonPt = polar((RADII.triyangInner + RADII.triyangOuter) / 2 - 4.5, midLon);
+                const tMid = (RADII.triyangInner + RADII.triyangOuter) / 2;
+                const numPt = polar(poison ? tMid + 3.6 * flipDir : tMid, midLon);
+                const poisonPt = polar(tMid - 4.4 * flipDir, midLon);
                 return (
                   <g key={`tri-${cellIdx}`}>
                     <line

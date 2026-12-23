@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { HOUSES_META, PLANETS_META, ZODIAC_SIGNS_META } from "../constants";
 import type { ChartSnapshot, PlanetCode, PlanetPosition } from "../types";
-import { CX, CY, WHEEL_SIZE, describeSectorPath, polar, tangentialTextRotation } from "./wheel-math";
+import { CX, CY, WHEEL_SIZE, describeSectorPath, isTangentialFlipped, polar, tangentialTextRotation } from "./wheel-math";
 import type { WheelSelection } from "./WheelInspectorPanel";
 import type { WheelMode } from "./ThaiHoroscopeWheel";
 
@@ -198,8 +198,10 @@ export function ClassicThaiWheelLayers({
           const isSel = focusedSignIndex === sign.index;
           const isAsc = ascSign === sign.index;
           const houseNum = ascSign !== null ? ((sign.index - ascSign + 12) % 12) + 1 : null;
-          const labelPt = polar((R_RING_OUT + R_OUTER) / 2 + 5, mid);
-          const subPt = polar((R_RING_OUT + R_OUTER) / 2 - 11, mid);
+          const flipDir = isTangentialFlipped(mid) ? -1 : 1;
+          const rMid = (R_RING_OUT + R_OUTER) / 2;
+          const labelPt = polar(rMid + 6 * flipDir, mid);
+          const subPt = polar(rMid - 9 * flipDir, mid);
           const rot = tangentialTextRotation(mid);
           return (
             <g

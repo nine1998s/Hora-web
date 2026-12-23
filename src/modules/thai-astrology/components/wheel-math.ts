@@ -80,6 +80,13 @@ export function describeSectorPath(
   ].join(" ");
 }
 
+/** Returns true when tangential text at `lonDeg` is flipped 180° (bottom half) to stay upright */
+export function isTangentialFlipped(lonDeg: number): boolean {
+  let rot = -75 - lonDeg + 90;
+  rot = ((rot + 180) % 360 + 360) % 360 - 180;
+  return rot > 90 || rot < -90;
+}
+
 /** Readable upright rotation angle (in degrees) for tangential text along an arc */
 export function tangentialTextRotation(lonDeg: number): number {
   let rot = -75 - lonDeg + 90;
